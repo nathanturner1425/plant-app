@@ -1,6 +1,6 @@
 {
-  "name": "Balcony Garden",
-  "short_name": "Garden",
+  "name": "Our Plants",
+  "short_name": "Plants",
   "description": "Our shared plant-care log: watering, jobs, harvests and photos.",
   "start_url": "./",
   "scope": "./",
