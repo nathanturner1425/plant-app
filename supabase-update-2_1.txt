@@ -1,0 +1,54 @@
+-- Our Plants: update 2 (rooms, suggestions and photo framing)
+-- Paste into Supabase > SQL Editor > New query and press Run. Safe to run more than once.
+
+-- 1. Each pot gets an area: 'Balcony' or a room name such as 'Study'
+alter table public.pots add column if not exists area text not null default '';
+
+-- Fill it in for pots you already have
+update public.pots
+   set area = 'Balcony',
+       spot = trim(regexp_replace(spot, '^balcony,?\s*', '', 'i'))
+ where area = '' and outdoor;
+
+update public.pots
+   set area = coalesce(nullif(trim(spot), ''), 'Indoors'),
+       spot = ''
+ where area = '' and not outdoor;
+
+-- Where each cover photo is centred and zoomed
+alter table public.pots add column if not exists cover_pos text;
+alter table public.plants add column if not exists cover_pos text;
+
+-- 2. Suggestions: optional improvement ideas you can mark Done or Not for us
+create table if not exists public.suggestions (
+  id uuid primary key default gen_random_uuid(),
+  pot_id uuid references public.pots (id) on delete cascade,
+  plant_id uuid references public.plants (id) on delete cascade,
+  title text not null,
+  detail text not null default '',
+  status text not null default 'open' check (status in ('open', 'done', 'dismissed')),
+  decided_by uuid references auth.users (id) on delete set null,
+  decided_at timestamptz,
+  created_by uuid default auth.uid() references auth.users (id) on delete set null,
+  created_at timestamptz not null default now()
+);
+create index if not exists suggestions_pot_idx on public.suggestions (pot_id);
+
+grant select, insert, update, delete on public.suggestions to authenticated;
+revoke all on public.suggestions from anon;
+alter table public.suggestions enable row level security;
+
+drop policy if exists "members manage suggestions" on public.suggestions;
+create policy "members manage suggestions" on public.suggestions
+  for all to authenticated using (public.is_member()) with check (public.is_member());
+
+-- Live sync for suggestions
+do $$
+begin
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'suggestions'
+  ) then
+    alter publication supabase_realtime add table public.suggestions;
+  end if;
+end $$;

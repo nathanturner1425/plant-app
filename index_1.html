@@ -1,0 +1,1578 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Our Plants</title>
+<meta name="theme-color" content="#f4f1e8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141a15" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Plants">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.57.0/dist/tabler-icons.min.css">
+<style>
+:root{
+  --bg:#f4f1e8;--card:#fffdf7;--ink:#1f2a22;--muted:#5f6a59;--line:#e3ddcd;
+  --green:#2f5d3a;--on-green:#fff;--leaf:#e3ecd8;--leaf-ink:#2c5232;
+  --terra:#a84c25;--terra-bg:#f6e2d6;--sky:#dce9f0;--sky-ink:#2a5870;
+  --amber-bg:#f5eacb;--amber-ink:#71530f;--chip:#ece7da;
+  --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+  --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --r:14px;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#141a15;--card:#1c241d;--ink:#e8ede4;--muted:#a1ab9b;--line:#2d382e;
+  --green:#93c79f;--on-green:#0f1a11;--leaf:#233527;--leaf-ink:#c3e2c9;
+  --terra:#eb9a74;--terra-bg:#3b251b;--sky:#1c2f39;--sky-ink:#a3cde2;
+  --amber-bg:#3a3019;--amber-ink:#ecd391;--chip:#253026;
+}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 var(--sans);-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+img{display:block;max-width:100%}
+.wrap{max-width:560px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 96px)}
+h1,h2,h3{font-family:var(--serif);font-weight:600;margin:0;letter-spacing:-.01em}
+h1{font-size:30px;line-height:1.15}
+h2{font-size:20px;margin:26px 0 10px}
+h3{font-size:17px}
+p{margin:0}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.row{display:flex;align-items:center;gap:10px}
+.grow{flex:1;min-width:0}
+.top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:6px}
+.pill{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;padding:4px 10px;border-radius:999px;background:var(--leaf);color:var(--leaf-ink);white-space:nowrap}
+.pill.terra{background:var(--terra-bg);color:var(--terra)}
+.pill.sky{background:var(--sky);color:var(--sky-ink)}
+.pill.amber{background:var(--amber-bg);color:var(--amber-ink)}
+.pill.plain{background:var(--chip);color:var(--muted)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px}
+.list{background:var(--card);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.item{display:flex;align-items:center;gap:12px;padding:12px 14px;border-top:1px solid var(--line)}
+.item:first-child{border-top:0}
+.item.tap{cursor:pointer}
+.item .t{font-weight:600;font-size:15.5px;line-height:1.25}
+.item .s{font-size:13px;color:var(--muted);margin-top:2px}
+.thumb{width:46px;height:46px;border-radius:12px;flex:none;background:var(--leaf);color:var(--leaf-ink);display:grid;place-items:center;font-size:22px;overflow:hidden}
+.thumb img{width:100%;height:100%;object-fit:cover}
+.thumb.sm{width:36px;height:36px;border-radius:10px;font-size:18px}
+.btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:8px 14px;border-radius:11px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:14.5px;cursor:pointer;white-space:nowrap;-webkit-tap-highlight-color:transparent}
+.btn:active{transform:scale(.97)}
+.btn.primary{background:var(--green);border-color:var(--green);color:var(--on-green)}
+.btn.ghost{background:transparent;border-color:transparent;color:var(--muted)}
+.btn.danger{color:var(--terra)}
+.btn.block{width:100%}
+.btn.sm{min-height:34px;padding:6px 11px;font-size:13.5px;border-radius:10px}
+.btn[disabled]{opacity:.55}
+.btn i,.pill i{font-size:1.15em}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.banner{display:flex;gap:12px;align-items:center;padding:12px 14px;border-radius:var(--r);background:var(--sky);color:var(--sky-ink)}
+.banner i{font-size:22px}
+.tip{background:var(--leaf);color:var(--leaf-ink);border-radius:var(--r);padding:14px;font-size:14.5px}
+.tip b{font-family:var(--serif);font-size:16px;display:block;margin-bottom:3px}
+.empty{text-align:center;padding:22px 16px;color:var(--muted)}
+.empty i{font-size:34px;color:var(--green);display:block;margin-bottom:6px}
+.tabs{position:fixed;left:0;right:0;bottom:0;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:saturate(1.4) blur(14px);-webkit-backdrop-filter:saturate(1.4) blur(14px);border-top:1px solid var(--line);padding:6px 8px calc(env(safe-area-inset-bottom) + 6px);display:flex;justify-content:space-around;z-index:5}
+.tab{flex:1;max-width:120px;background:none;border:0;padding:6px 0;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11.5px;color:var(--muted);cursor:pointer;position:relative}
+.tab i{font-size:24px}
+.tab.on{color:var(--green);font-weight:600}
+.badge{position:absolute;top:2px;left:calc(50% + 6px);background:var(--terra);color:#fff;font-size:10.5px;font-weight:700;min-width:17px;height:17px;border-radius:9px;display:grid;place-items:center;padding:0 4px}
+.back{display:inline-flex;align-items:center;gap:4px;background:none;border:0;color:var(--green);font-weight:600;padding:6px 0;margin-bottom:4px;cursor:pointer;font-size:15px}
+.hero{border-radius:18px;overflow:hidden;background:var(--leaf);aspect-ratio:1/1;display:grid;place-items:center;color:var(--leaf-ink);margin:8px 0 12px;position:relative}
+.hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.hero .ph{font-size:56px;opacity:.75}
+.hero .cam{position:absolute;right:10px;bottom:10px}
+.hero .adj{position:absolute;left:10px;bottom:10px}
+.adj-wrap{text-align:center;margin-top:12px}
+.adj-box{display:inline-block;position:relative;line-height:0;max-width:100%}
+.adj-box img{max-width:100%;max-height:46vh;border-radius:12px;cursor:crosshair;-webkit-user-select:none;user-select:none}
+.adj-dot{position:absolute;width:26px;height:26px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px rgba(0,0,0,.45);transform:translate(-50%,-50%);pointer-events:none}
+.adj-prev{width:140px;height:140px;border-radius:16px;overflow:hidden;background:var(--leaf);flex:none}
+.adj-prev img,.adj-thumb img{width:100%;height:100%;object-fit:cover}
+.adj-thumb{width:56px;height:56px;border-radius:12px;overflow:hidden;background:var(--leaf);flex:none}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.grid button{aspect-ratio:1;border:0;padding:0;border-radius:10px;overflow:hidden;background:var(--leaf);cursor:pointer}
+.grid img{width:100%;height:100%;object-fit:cover}
+.potcard{display:flex;gap:12px;align-items:center;padding:12px;background:var(--card);border:1px solid var(--line);border-radius:var(--r);margin-bottom:10px;cursor:pointer}
+.potcard .thumb{width:64px;height:64px;border-radius:14px;font-size:28px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:14.5px}
+.kv dt{color:var(--muted)}
+.kv dd{margin:0}
+.care h4{margin:14px 0 3px;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600;display:flex;align-items:center;gap:6px}
+.care p{font-size:15px}
+.day{font-family:var(--serif);font-size:16px;margin:18px 0 8px;color:var(--muted)}
+.filters{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin:10px 0 4px;-webkit-overflow-scrolling:touch}
+.filters button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 12px;font-size:13.5px;white-space:nowrap;cursor:pointer}
+.filters button.on{background:var(--green);border-color:var(--green);color:var(--on-green)}
+.entry-photo{width:100%;max-height:220px;object-fit:cover;border-radius:10px;margin-top:8px;cursor:pointer}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.stat .n{font-family:var(--serif);font-size:22px;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+/* sheet */
+#sheet-wrap{position:fixed;inset:0;z-index:20}
+#sheet-wrap[hidden]{display:none}
+.scrim{position:absolute;inset:0;background:rgba(10,15,10,.42)}
+.sheet{position:absolute;left:0;right:0;bottom:0;max-height:92vh;overflow:auto;background:var(--bg);border-radius:20px 20px 0 0;padding:8px 16px calc(env(safe-area-inset-bottom) + 18px);max-width:600px;margin:0 auto;-webkit-overflow-scrolling:touch}
+.sheet .grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:4px auto 12px}
+.sheet h3{font-size:20px;margin-bottom:4px}
+label.f{display:block;margin-top:12px;font-size:13px;font-weight:600;color:var(--muted)}
+label.f input,label.f select,label.f textarea{display:block;width:100%;margin-top:5px;padding:10px 12px;border-radius:11px;border:1px solid var(--line);background:var(--card);font-size:16px;font-weight:400;color:var(--ink)}
+label.f textarea{min-height:76px;resize:vertical}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.three{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.check{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:15px}
+.check input{width:22px;height:22px;accent-color:var(--green)}
+.months{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:6px}
+.months label{display:block}
+.months input{position:absolute;opacity:0;pointer-events:none}
+.months span{display:block;text-align:center;padding:7px 0;border-radius:9px;border:1px solid var(--line);background:var(--card);font-size:13px;cursor:pointer}
+.months input:checked+span{background:var(--green);border-color:var(--green);color:var(--on-green)}
+.err{color:var(--terra);font-size:13.5px;margin-top:8px;min-height:1em}
+.sheet-acts{display:flex;gap:8px;margin-top:18px}
+.sheet-acts .btn{flex:1}
+pre.prompt{white-space:pre-wrap;font:13px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;max-height:240px;overflow:auto;margin:10px 0 0}
+#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 84px);transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14.5px;opacity:0;pointer-events:none;transition:.22s;z-index:30;max-width:90vw;text-align:center}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.auth{min-height:100vh;display:flex;flex-direction:column;justify-content:center;max-width:400px;margin:0 auto;padding:24px 20px}
+.auth .logo{width:76px;height:76px;border-radius:20px;margin-bottom:14px}
+.loading{min-height:70vh;display:grid;place-items:center;color:var(--muted)}
+.spin{animation:sp 1s linear infinite;display:inline-block}
+@keyframes sp{to{transform:rotate(360deg)}}
+.viewer img{width:100%;border-radius:12px;max-height:62vh;object-fit:contain;background:#000}
+.ops{margin:10px 0 0;padding-left:18px;font-size:14.5px}
+.ops li{margin:4px 0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.area{margin-top:12px}
+.area-h{width:100%;display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;cursor:pointer;text-align:left;color:var(--ink);-webkit-tap-highlight-color:transparent}
+.area.open .area-h{border-radius:var(--r) var(--r) 0 0}
+.area-b .list{border-radius:0 0 var(--r) var(--r);border-top:0}
+.area-ic{width:40px;height:40px;border-radius:12px;background:var(--leaf);color:var(--leaf-ink);display:grid;place-items:center;font-size:21px;flex:none}
+.area-n{font-family:var(--serif);font-size:18px;font-weight:600}
+.area-h .chips{margin-top:5px}
+.area-h > i{color:var(--muted);font-size:20px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+.seg label{display:block;position:relative}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg span{display:flex;align-items:center;justify-content:center;gap:6px;padding:10px;border:1px solid var(--line);border-radius:11px;background:var(--card);font-weight:600;cursor:pointer}
+.seg input:checked+span{background:var(--green);border-color:var(--green);color:var(--on-green)}
+form.is-out [data-in],form.is-in [data-out]{display:none}
+.flabel{margin-top:14px;font-size:13px;font-weight:600;color:var(--muted)}
+.notice{background:var(--amber-bg);color:var(--amber-ink);border-radius:var(--r);padding:12px 14px;font-size:14.5px;margin-top:12px}
+</style>
+</head>
+<body>
+<div id="app"><div class="loading"><span class="muted">Loading…</span></div></div>
+<div id="sheet-wrap" hidden><div class="scrim" data-act="closeSheet"></div><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div><div id="sheet"></div></div></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<input type="file" id="file" accept="image/*" hidden>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
+<script>
+'use strict';
+/* ---------------------------------------------------------------
+   Our Plants: a shared plant-care log for two people.
+   Data lives in Supabase; this page is static and hosted on GitHub Pages.
+   ?demo in the address runs it with made-up data and saves nothing.
+---------------------------------------------------------------- */
+const CFG = {
+  url: 'https://smqikjjdygdvnhlequpp.supabase.co',
+  key: 'sb_publishable_SCT2UpP-KdKPGRHz6t-JXQ_nwP654ak',
+  place: 'an apartment in Chermside, Brisbane, Queensland (subtropical), with indoor plants and a north-west-facing balcony',
+  household: 'My wife and I share a plant-care app and both do the watering.'
+};
+const DEMO = new URLSearchParams(location.search).has('demo');
+
+/* ---------- small helpers ---------- */
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const DAY = 864e5;
+const startOfDay = d => { const x = new Date(d); x.setHours(0,0,0,0); return x; };
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const dayDiff = (a, b) => Math.round((startOfDay(b) - startOfDay(a)) / DAY);
+const isToday = d => dayDiff(d, new Date()) === 0;
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const WD = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'x' + Math.random().toString(36).slice(2) + Date.now().toString(36));
+function fmtTime(d){ d = new Date(d); let h = d.getHours(); const m = d.getMinutes(); const ap = h >= 12 ? 'pm' : 'am'; h = h % 12 || 12; return h + (m ? ':' + String(m).padStart(2,'0') : '') + ap; }
+function fmtDay(d){ const n = dayDiff(d, new Date()); if (n === 0) return 'Today'; if (n === 1) return 'Yesterday'; const x = new Date(d); if (n > 1 && n < 7) return WD[x.getDay()]; return x.getDate() + ' ' + MON[x.getMonth()] + (x.getFullYear() !== new Date().getFullYear() ? ' ' + x.getFullYear() : ''); }
+function fmtWhen(d){ const day = fmtDay(d); return (day === 'Today' || day === 'Yesterday' ? day.toLowerCase() : day) + ' ' + fmtTime(d); }
+function fmtDue(n){ if (n < -1) return (-n) + ' days overdue'; if (n === -1) return '1 day overdue'; if (n === 0) return 'Due today'; if (n === 1) return 'Tomorrow'; return 'In ' + n + ' days'; }
+function dueOn(n){ if (n <= 0) return 'now'; if (n === 1) return 'tomorrow'; const d = addDays(new Date(), n); return n < 7 ? WD[d.getDay()] : d.getDate() + ' ' + MON[d.getMonth()]; }
+const every = n => n === 1 ? 'every day' : 'every ' + n + ' days';
+const fmtDayL = d => { const x = fmtDay(d); return x === 'Today' || x === 'Yesterday' ? x.toLowerCase() : x; };
+const isoDay = d => { const x = new Date(d); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2,'0') + '-' + String(x.getDate()).padStart(2,'0'); };
+const month = () => new Date().getMonth() + 1;
+function season(m = month()){ return [12,1,2].includes(m) ? 'summer' : [6,7,8].includes(m) ? 'winter' : 'shoulder'; }
+function seasonName(m = month()){ return {summer:'Summer', winter:'Winter'}[season(m)] || ([3,4,5].includes(m) ? 'Autumn' : 'Spring'); }
+const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+
+/* ---------- starter set: the four balcony pots ---------- */
+const WARM = [9,10,11,12,1,2,3];
+const TOMATO_SEASON = [8,9,10,11,12,1,2,3,4,5];
+const NOT_WINTER = [9,10,11,12,1,2,3,4,5];
+const BOUGAINVILLEA = {
+  common_name:'Bougainvillea', variety:'White Cascade', species:'Bougainvillea', id_status:'told',
+  dog_safety:'caution', dog_note:'Sharp thorns, and chewing it can cause a mild upset stomach.',
+  care:{
+    light:'Full sun. More sun means more flowers.',
+    water:'Likes to dry out a little between waterings and flowers best kept slightly on the dry side. In a shared pot, aim the water at the base of the veg.',
+    feed:'A low-nitrogen, higher-potash feed (a tomato food is fine). Too much nitrogen gives lots of leaves and few flowers.',
+    prune:'Give it a light trim after each flush of flowers to keep it tidy and bring on the next flush.'
+  }
+};
+const TOMATO_CARE = {
+  light:'Full sun, ideally 6+ hours a day.',
+  water:'Deep, steady watering. Letting it dry out and then soaking it causes split fruit and blossom-end rot. In a Brisbane summer a pot can need water every day.',
+  feed:'Tomato food (high potash) every 10–14 days once it is flowering.',
+  watch:'Queensland fruit fly: bag or net fruit once it sets and pick up any dropped fruit. Also check under leaves for caterpillars and whitefly.'
+};
+const TOMATO_DOG = 'Leaves, stems and green fruit contain solanine and tomatine. Ripe fruit is fine.';
+function starterSet(){
+  return [
+    { pot:{ name:'Elephant ear', water_summer:2, water_shoulder:3, water_winter:7, sort:1,
+        care_note:'' },
+      plants:[{ common_name:'Elephant ear', species:'Alocasia or Colocasia (to confirm)', id_status:'unsure',
+        id_note:'Not confirmed yet. A photo will tell us which kind it is.',
+        dog_safety:'toxic', dog_note:'Contains calcium oxalate crystals. Chewing it causes mouth pain, drooling and vomiting.',
+        care:{
+          light:'Bright, filtered light. Harsh afternoon sun in summer can scorch the leaves.',
+          water:'Keep the soil evenly moist in the warm months, but never soggy. Ease right off in winter when growth slows.',
+          feed:'Half-strength liquid feed every 2 weeks from spring to early autumn.',
+          watch:'Spider mites in hot, dry spells (fine webbing, speckled leaves). An old lower leaf yellowing as a new one opens is normal.'
+        }}],
+      tasks:[{ kind:'feed', title:'Liquid feed (half strength)', every_days:14, months:WARM, first_in:2,
+        detail:'A balanced liquid fertiliser at half strength. Skip it in the cooler months when it stops putting out new leaves.' }]
+    },
+    { pot:{ name:'Palm', water_summer:3, water_shoulder:5, water_winter:9, sort:2, care_note:'' },
+      plants:[{ common_name:'Palm', species:'Type not known yet', id_status:'unsure',
+        id_note:'Needs a photo to identify the type.',
+        dog_safety:'unknown', dog_note:'Most true palms are harmless, but a sago palm (a cycad that looks like a palm) is highly toxic to dogs. Worth confirming.',
+        care:{
+          light:'Depends on the type. Most potted palms like bright light without harsh afternoon sun.',
+          water:'Water when the top few centimetres of soil are dry. Most palms hate sitting wet.',
+          feed:'Palm fertiliser roughly monthly in the warm months.',
+          watch:'Brown tips usually mean dry air or salt build-up: give the pot a long, slow soak to flush it now and then. Check under the fronds for scale and mealybug.'
+        }}],
+      tasks:[{ kind:'feed', title:'Palm food', every_days:30, months:WARM, first_in:5,
+        detail:'Liquid or slow-release palm fertiliser. Older fronds yellowing can be a sign it is hungry.' }]
+    },
+    { pot:{ name:'Mortgage Lifter pot', water_summer:1, water_shoulder:2, water_winter:4, sort:3,
+        care_note:'Mixed needs: the tomato wants steady moisture, the bougainvillea prefers to stay drier. Water at the base of the tomato. Once the weather cools, check the top few centimetres before watering.' },
+      plants:[
+        { common_name:'Tomato', variety:'Mortgage Lifter', species:'Solanum lycopersicum', id_status:'told',
+          dog_safety:'toxic', dog_note:TOMATO_DOG,
+          care:Object.assign({}, TOMATO_CARE, {
+            prune:'Keeps growing all season (indeterminate). Pinch out side shoots weekly and tie the stem to a stake as it grows.',
+            harvest:'Big beefsteak fruit. Pick when fully coloured (pink-red) and just giving; it can finish ripening indoors.'
+          })},
+        Object.assign({}, BOUGAINVILLEA)
+      ],
+      tasks:[
+        { kind:'feed', title:'Tomato food', every_days:12, months:TOMATO_SEASON, first_in:2,
+          detail:'A tomato or high-potash liquid feed. It suits the bougainvillea too. Avoid high-nitrogen feeds, which give it leaves instead of flowers.' },
+        { kind:'prune', title:'Pinch out side shoots and tie in', every_days:7, months:TOMATO_SEASON, first_in:1,
+          detail:'Snap off the shoots growing in the joint between a leaf and the main stem while they are small. Tie the main stem loosely to its stake.' },
+        { kind:'check', title:'Fruit fly and pest check', every_days:3, months:TOMATO_SEASON, first_in:0,
+          detail:'Look for stings (tiny puncture marks) on fruit, and caterpillars or whitefly under leaves. Bag or net fruit once it sets.' },
+        { kind:'prune', title:'Trim the bougainvillea', every_days:60, months:NOT_WINTER, first_in:21,
+          detail:'A light trim after a flush of flowers. Mind the thorns.' }
+      ]
+    },
+    { pot:{ name:'Cherry and cucumber pot', water_summer:1, water_shoulder:2, water_winter:4, sort:4,
+        care_note:'Mixed needs: the cucumber and tomato are thirsty, while the rosemary and bougainvillea like it drier. Water at the base of the veg rather than flooding the whole pot.' },
+      plants:[
+        { common_name:'Cherry tomato', variety:'Black Cherry', species:'Solanum lycopersicum', id_status:'told',
+          dog_safety:'toxic', dog_note:TOMATO_DOG,
+          care:Object.assign({}, TOMATO_CARE, {
+            prune:'Keeps growing all season (indeterminate). Pinch out side shoots weekly and tie it in.',
+            harvest:'Pick when the fruit is dark purple-brown and slightly soft. Pick often.'
+          })},
+        { common_name:'Lebanese cucumber', species:'Cucumis sativus', id_status:'told', dog_safety:'safe', dog_note:'',
+          care:{
+            light:'Full sun.',
+            water:'Very thirsty. Keep the soil moist; water stress makes the fruit bitter.',
+            feed:'Liquid feed every 10–14 days.',
+            prune:'Train it up a trellis or string and tie in new growth.',
+            watch:'Powdery mildew (white powdery patches) in humid weather. Water the soil, not the leaves, and remove badly affected leaves.',
+            harvest:'Pick at about 12–15 cm, and pick often. Regular picking keeps it producing.'
+          }},
+        { common_name:'Rosemary', species:'Salvia rosmarinus', id_status:'told', dog_safety:'safe', dog_note:'',
+          care:{
+            light:'Full sun.',
+            water:'Drought tolerant and hates wet roots. Keep the water aimed at the veg in this pot.',
+            harvest:'Snip the tips whenever you need some. Regular trimming keeps it bushy.'
+          }},
+        Object.assign({}, BOUGAINVILLEA)
+      ],
+      tasks:[
+        { kind:'feed', title:'Tomato food', every_days:12, months:TOMATO_SEASON, first_in:3,
+          detail:'Tomato or high-potash liquid feed for the tomato and cucumber. Fine for the bougainvillea too.' },
+        { kind:'prune', title:'Pinch out, tie in and train the cucumber', every_days:5, months:TOMATO_SEASON, first_in:1,
+          detail:'Pinch out the tomato side shoots and tie it in. Guide new cucumber growth onto its trellis or string.' },
+        { kind:'check', title:'Fruit fly, pest and mildew check', every_days:3, months:TOMATO_SEASON, first_in:1,
+          detail:'Fruit fly stings on the tomatoes, and white powdery patches on the cucumber leaves. Pick off badly mildewed leaves.' },
+        { kind:'prune', title:'Trim the bougainvillea', every_days:60, months:NOT_WINTER, first_in:28,
+          detail:'A light trim after a flush of flowers. Mind the thorns.' }
+      ]
+    }
+  ];
+}
+
+const TIPS = {
+  summer:'Pots dry out fast on a balcony in summer. Check the veg pots early, and again late afternoon on 33°+ days. Water in the morning so leaves dry before night.',
+  Autumn:'Growth is slowing down, so space out watering. Last tomato and cucumber harvests.',
+  winter:'Most plants are resting. Water much less, and let the rosemary and bougainvillea stay on the dry side.',
+  Spring:'Growth kicks off again. Restart regular feeding and keep an eye out for pests as it warms up.'
+};
+function seasonTip(){ const s = season(); return TIPS[s] || TIPS[seasonName()]; }
+
+const DOG = {
+  toxic:{label:'Toxic to pets', cls:'plain', icon:'paw'},
+  caution:{label:'Pet caution', cls:'plain', icon:'paw'},
+  safe:{label:'Pet safe', cls:'plain', icon:'paw'},
+  unknown:{label:'Pet safety unknown', cls:'plain', icon:'paw'}
+};
+const IDS = { told:'Your ID', claude:"Claude's ID", unsure:'Not sure yet', confirmed:'Confirmed' };
+const TASK_ICON = { feed:'droplet-half-2', prune:'scissors', check:'bug', other:'list-check' };
+const CARE_KEYS = [['light','sun','Light'],['water','droplet','Water'],['feed','droplet-half-2','Feeding'],['prune','scissors','Pruning and training'],['watch','bug','Watch out for'],['harvest','basket','Harvest']];
+
+/* ---------- data stores ---------- */
+function liveStore(){
+  if (!window.supabase || !window.supabase.createClient) throw new Error('lib');
+  const db = window.supabase.createClient(CFG.url, CFG.key, { auth:{ persistSession:true, autoRefreshToken:true, detectSessionInUrl:false } });
+  const ok = ({ data, error }) => { if (error) throw error; return data; };
+  return {
+    mode:'live',
+    async user(){ const { data } = await db.auth.getSession(); return data.session ? data.session.user : null; },
+    onAuth(cb){ db.auth.onAuthStateChange((_e, s) => cb(s ? s.user : null)); },
+    async signIn(email, password){ return ok(await db.auth.signInWithPassword({ email, password })).user; },
+    async signOut(){ await db.auth.signOut(); },
+    async loadAll(){
+      const since = addDays(new Date(), -400).toISOString();
+      const [profiles, pots, plants, tasks, logs, sugs] = await Promise.all([
+        db.from('profiles').select('*'),
+        db.from('pots').select('*').order('sort').order('created_at'),
+        db.from('plants').select('*').order('sort').order('created_at'),
+        db.from('tasks').select('*').order('created_at'),
+        db.from('logs').select('*').gte('created_at', since).order('created_at', { ascending:false }).limit(4000),
+        db.from('suggestions').select('*').order('created_at')
+      ]);
+      const missing = !!sugs.error || !ok(pots).every(p => 'area' in p && 'cover_pos' in p) || !ok(plants).every(p => 'cover_pos' in p);
+      return { profiles:ok(profiles), pots:ok(pots), plants:ok(plants), tasks:ok(tasks), logs:ok(logs), suggestions:sugs.error ? [] : sugs.data, needsUpdate:missing };
+    },
+    async insert(table, rows){ return ok(await db.from(table).insert(rows, { defaultToNull:false }).select()); },
+    async update(table, id, patch){ return ok(await db.from(table).update(patch).eq('id', id).select())[0]; },
+    async remove(table, id){ ok(await db.from(table).delete().eq('id', id)); },
+    async upsertProfile(row){ return ok(await db.from('profiles').upsert(row).select())[0]; },
+    async countPots(){ const r = await db.from('pots').select('id', { count:'exact', head:true }); if (r.error) throw r.error; return r.count || 0; },
+    async upload(blob){
+      const d = new Date();
+      const path = d.getFullYear() + '/' + String(d.getMonth() + 1).padStart(2,'0') + '/' + uid() + '.jpg';
+      ok(await db.storage.from('photos').upload(path, blob, { contentType:'image/jpeg', upsert:false }));
+      return path;
+    },
+    async urls(paths){
+      const data = ok(await db.storage.from('photos').createSignedUrls(paths, 3600));
+      const out = {}; data.forEach(x => { if (x.signedUrl) out[x.path] = x.signedUrl; }); return out;
+    },
+    async removePhoto(path){ ok(await db.storage.from('photos').remove([path])); },
+    subscribe(cb){
+      db.channel('garden').on('postgres_changes', { event:'*', schema:'public' }, cb).subscribe();
+    }
+  };
+}
+
+function demoStore(){
+  const me = 'demo-me', other = 'demo-partner';
+  const T = { profiles:[{ id:me, display_name:'You (demo)' }, { id:other, display_name:'Partner' }], pots:[], plants:[], tasks:[], logs:[], suggestions:[] };
+  const blobs = {};
+  const now = Date.now();
+  const iso = msAgo => new Date(now - msAgo).toISOString();
+  const EMPTY = new URLSearchParams(location.search).has('empty');
+  if (EMPTY) T.profiles = [{ id:other, display_name:'Partner' }];
+  if (!EMPTY) starterSet().forEach(set => {
+    const pot = Object.assign({ id:uid(), area:'Balcony', spot:'', outdoor:true, gets_rain:true, size_note:'', has_saucer:null, adjust_days:0, cover_photo:null, archived:false, created_at:iso(9 * DAY) }, set.pot);
+    T.pots.push(pot);
+    set.plants.forEach((pl, i) => T.plants.push(Object.assign({ id:uid(), pot_id:pot.id, variety:'', species:'', id_note:'', care:{}, planted_on:null, cover_photo:null, sort:i, archived:false, created_at:pot.created_at }, JSON.parse(JSON.stringify(pl)))));
+    set.tasks.forEach(t => { const r = taskRow(t, pot.id); T.tasks.push(Object.assign({ id:uid(), plant_id:null, active:true }, r)); });
+  });
+  const P = T.pots;
+  if (!EMPTY){
+  T.logs.push({ id:uid(), pot_id:P[0].id, kind:'water', note:'', created_by:other, created_at:iso(1.6 * DAY) });
+  T.logs.push({ id:uid(), pot_id:P[1].id, kind:'water', note:'', created_by:me, created_at:iso(2.2 * DAY) });
+  T.logs.push({ id:uid(), pot_id:P[3].id, kind:'water', note:'', created_by:other, created_at:iso(0.9 * DAY) });
+  const cuc = T.plants.find(p => p.common_name === 'Lebanese cucumber');
+  T.logs.push({ id:uid(), pot_id:P[3].id, plant_id:cuc.id, kind:'harvest', qty:2, unit:'fruit', note:'First two!', created_by:other, created_at:iso(1.2 * DAY) });
+  T.logs.push({ id:uid(), pot_id:P[2].id, kind:'note', note:'First flowers on the Mortgage Lifter.', created_by:me, created_at:iso(3 * DAY) });
+  T.suggestions.push({ id:uid(), pot_id:P[2].id, plant_id:null, title:'Move the tomato into its own pot', detail:'The bougainvillea will out-compete it for roots and water.', status:'open', decided_by:null, decided_at:null, created_by:me, created_at:iso(1 * DAY) });
+  T.logs.sort((a, b) => b.created_at.localeCompare(a.created_at));
+  }
+  const fill = (table, r) => Object.assign({ id:uid(), created_at:new Date().toISOString() },
+    table === 'logs' ? { created_by:me, note:'', pot_id:null, plant_id:null, task_id:null, qty:null, unit:null, photo_path:null } : {},
+    table === 'pots' ? { cover_pos:null, area:'', spot:'', outdoor:true, gets_rain:true, size_note:'', has_saucer:null, water_summer:2, water_shoulder:3, water_winter:5, adjust_days:0, care_note:'', cover_photo:null, sort:0, archived:false } : {},
+    table === 'plants' ? { cover_pos:null, variety:'', species:'', id_status:'told', id_note:'', dog_safety:'unknown', dog_note:'', care:{}, planted_on:null, cover_photo:null, sort:0, archived:false } : {},
+    table === 'tasks' ? { plant_id:null, kind:'other', detail:'', months:[1,2,3,4,5,6,7,8,9,10,11,12], active:true } : {},
+    table === 'suggestions' ? { pot_id:null, plant_id:null, detail:'', status:'open', decided_by:null, decided_at:null, created_by:me } : {},
+    r);
+  return {
+    mode:'demo',
+    async user(){ return { id:me, email:'demo@example.com' }; },
+    onAuth(){},
+    async signIn(){ return { id:me }; },
+    async signOut(){ location.search = ''; },
+    async loadAll(){ return JSON.parse(JSON.stringify(T)); },
+    async insert(table, rows){ const arr = (Array.isArray(rows) ? rows : [rows]).map(r => fill(table, r)); T[table].push(...arr); if (table === 'logs') T.logs.sort((a, b) => b.created_at.localeCompare(a.created_at)); return JSON.parse(JSON.stringify(arr)); },
+    async update(table, id, patch){ const r = T[table].find(x => x.id === id); Object.assign(r, patch); return JSON.parse(JSON.stringify(r)); },
+    async remove(table, id){ T[table] = T[table].filter(x => x.id !== id); },
+    async upsertProfile(row){ const r = T.profiles.find(p => p.id === row.id); if (r) Object.assign(r, row); else T.profiles.push(row); return row; },
+    async countPots(){ return T.pots.length; },
+    async upload(blob){ const p = 'demo/' + uid(); blobs[p] = URL.createObjectURL(blob); return p; },
+    async urls(paths){ const o = {}; paths.forEach(p => { if (blobs[p]) o[p] = blobs[p]; }); return o; },
+    async removePhoto(){},
+    subscribe(){}
+  };
+}
+
+function taskRow(t, potId, plantId){
+  // created_at is set so that the first due date lands `first_in` days from now
+  const first = Math.max(0, Math.min(t.first_in ?? t.every_days, t.every_days));
+  const created = addDays(new Date(), first - t.every_days);
+  return { pot_id:potId, plant_id:plantId || null, kind:t.kind || 'other', title:t.title, detail:t.detail || '', every_days:t.every_days, months:t.months || [1,2,3,4,5,6,7,8,9,10,11,12], created_at:created.toISOString() };
+}
+
+/* ---------- state ---------- */
+const S = { user:null, profiles:{}, pots:[], plants:[], tasks:[], logs:[], suggestions:[], needsUpdate:false, showSugHist:false, loaded:false, loadError:null, tab:'today', stack:[], filter:'all', busy:false };
+let store;
+const urlCache = {};
+
+const pots = () => S.pots.filter(p => !p.archived);
+const potById = id => S.pots.find(p => p.id === id);
+const plantById = id => S.plants.find(p => p.id === id);
+const plantsIn = potId => S.plants.filter(p => p.pot_id === potId && !p.archived);
+const tasksIn = potId => S.tasks.filter(t => t.pot_id === potId);
+const who = id => !id ? 'Someone' : id === S.user.id ? 'You' : ((S.profiles[id] && S.profiles[id].display_name) || 'Someone');
+const plantLabel = p => p ? p.common_name + (p.variety ? ' ‘' + p.variety + '’' : '') : '';
+
+/* ---------- care logic ---------- */
+function intervalFor(pot){
+  const s = season();
+  const base = Number(s === 'summer' ? pot.water_summer : s === 'winter' ? pot.water_winter : pot.water_shoulder) || 3;
+  return Math.max(1, Math.floor(base + Number(pot.adjust_days || 0) + 1e-9));
+}
+function rainCounts(pot){ return pot.outdoor && pot.gets_rain; }
+function areaOf(p){ const a = (p.area || '').trim(); if (a) return a; if (p.outdoor) return 'Balcony'; return (p.spot || '').trim() || 'Indoors'; }
+function spotOf(p){ let sp = (p.spot || '').trim(); if (!p.area){ if (p.outdoor) sp = sp.replace(/^balcony,?\s*/i, ''); else sp = ''; } return sp; }
+function areaGroups(){
+  const m = new Map();
+  pots().forEach(p => { const a = areaOf(p); if (!m.has(a)) m.set(a, { outdoor:!!p.outdoor, list:[] }); m.get(a).list.push(p); });
+  return [...m.entries()].sort((x, y) => (y[1].outdoor - x[1].outdoor) || x[0].localeCompare(y[0]));
+}
+const rooms = () => [...new Set(pots().filter(p => !p.outdoor).map(areaOf))].sort();
+const activeTasks = () => S.tasks.filter(t => t.active && potById(t.pot_id) && !potById(t.pot_id).archived);
+const openSugs = () => S.suggestions.filter(x => x.status === 'open' && potById(x.pot_id) && !potById(x.pot_id).archived);
+const COLL = (() => { try { return JSON.parse(localStorage.getItem('areas') || '{}') || {}; } catch (e) { return {}; } })();
+const isOpen = (key, dflt) => Object.prototype.hasOwnProperty.call(COLL, key) ? !!COLL[key] : dflt;
+function waterInfo(pot){
+  const interval = intervalFor(pot);
+  const lastW = S.logs.find(l => (l.kind === 'water' && l.pot_id === pot.id) || (l.kind === 'rain' && !l.pot_id && rainCounts(pot)));
+  const lastM = S.logs.find(l => l.kind === 'moist' && l.pot_id === pot.id);
+  let due = lastW ? addDays(startOfDay(lastW.created_at), interval) : startOfDay(new Date());
+  const moistAfter = lastM && (!lastW || lastM.created_at > lastW.created_at);
+  if (moistAfter){ const m = addDays(startOfDay(lastM.created_at), 1); if (m > due) due = m; }
+  const left = dayDiff(new Date(), due);
+  const handledToday = (lastW && isToday(lastW.created_at)) || (moistAfter && isToday(lastM.created_at));
+  return { interval, lastW, lastM: moistAfter ? lastM : null, left, handledToday };
+}
+function taskInfo(t){
+  const last = S.logs.find(l => l.task_id === t.id);
+  const from = last ? last.created_at : t.created_at;
+  const left = dayDiff(new Date(), addDays(startOfDay(from), t.every_days));
+  const inSeason = (t.months || []).includes(month());
+  return { last, left, inSeason, doneToday: last && isToday(last.created_at) };
+}
+function nextSeasonMonth(t){
+  for (let i = 1; i <= 12; i++){ const m = ((month() - 1 + i) % 12) + 1; if ((t.months || []).includes(m)) return MON[m - 1]; }
+  return null;
+}
+function dogFlag(potId){
+  const ps = plantsIn(potId);
+  if (ps.some(p => p.dog_safety === 'toxic')) return 'toxic';
+  if (ps.some(p => p.dog_safety === 'unknown')) return 'unknown';
+  if (ps.some(p => p.dog_safety === 'caution')) return 'caution';
+  return ps.length ? 'safe' : null;
+}
+
+/* ---------- rendering ---------- */
+function parsePos(v){
+  if (!v) return null;
+  const a = String(v).trim().split(/\s+/).map(Number);
+  if (a.length < 5 || a.some(n => !Number.isFinite(n))) return null;
+  const c = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
+  return [c(a[0], 0, 100), c(a[1], 0, 100), c(a[2], 0, 100), c(a[3], 0, 100), c(a[4], 1, 4), c(a[5] ?? 50, 0, 100), c(a[6] ?? 50, 0, 100)];
+}
+function posCss(v){ const a = parsePos(v); return a ? `object-position:${a[0]}% ${a[1]}%;transform:scale(${a[4]});transform-origin:${a[2]}% ${a[3]}%` : ''; }
+// Work out how to show a photo in a square frame so the tapped point (u, v in %) sits as close to the centre as possible
+function computePos(u, v, z, w, h){
+  const c01 = n => Math.min(1, Math.max(0, n));
+  const r = w && h ? w / h : 1;
+  let px = 0.5, py = 0.5, fx = u / 100, fy = v / 100;
+  if (r > 1){ const p = c01((fx * r - 0.5) / (r - 1)); px = p; fx = fx * r - p * (r - 1); }
+  else if (r < 1){ const q = 1 / r; const p = c01((fy * q - 0.5) / (q - 1)); py = p; fy = fy * q - p * (q - 1); }
+  const ox = z > 1 ? c01((z * fx - 0.5) / (z - 1)) : fx, oy = z > 1 ? c01((z * fy - 0.5) / (z - 1)) : fy;
+  const r1 = n => Math.round(n * 10) / 10;
+  return [px * 100, py * 100, ox * 100, oy * 100].map(r1).concat([Math.round(z * 100) / 100, r1(u), r1(v)]).join(' ');
+}
+const ic = (n, extra = '') => `<i class="ti ti-${n}" aria-hidden="true"${extra}></i>`;
+const img = (path, alt = '', pos) => path ? `<img data-photo="${esc(path)}" alt="${esc(alt)}"${urlCache[path] ? ` src="${esc(urlCache[path])}"` : ''}${posCss(pos) ? ` style="${posCss(pos)}"` : ''}>` : '';
+function thumb(path, icon, cls = '', pos){ return `<div class="thumb ${cls}">${path ? img(path, '', pos) : ic(icon)}</div>`; }
+function dogPill(level){ if (!level) return ''; const d = DOG[level]; return `<span class="pill ${d.cls}">${ic(d.icon)}${d.label}</span>`; }
+
+function render(){
+  const app = $('#app');
+  if (!S.user){ app.innerHTML = authView(); return; }
+  if (!S.loaded){
+    app.innerHTML = S.loadError
+      ? `<div class="auth"><h2>Couldn't load your garden</h2><p class="muted" style="margin:8px 0 16px">${esc(S.loadError)}</p><button class="btn primary" data-act="reload">${ic('refresh')}Try again</button><button class="btn ghost" data-act="signOut" style="margin-top:8px">Sign out</button></div>`
+      : `<div class="loading"><span>${ic('plant-2',' class="spin"')} Loading your garden…</span></div>`;
+    return;
+  }
+  const v = S.stack[S.stack.length - 1];
+  let body = '';
+  if (v && v.type === 'pot') body = potView(v.id);
+  else if (v && v.type === 'plant') body = plantView(v.id);
+  else body = ({ today:todayView, pots:potsView, journal:journalView, more:moreView })[S.tab]();
+  const dueCount = countDue();
+  app.innerHTML = `<main class="wrap">${body}</main>
+  <nav class="tabs" aria-label="Sections">
+    ${[['today','calendar-event','Today'],['pots','plant-2','Plants'],['journal','notes','Journal'],['more','dots','More']].map(([k, i, l]) =>
+      `<button class="tab ${S.tab === k && !S.stack.length ? 'on' : ''}" data-act="tab" data-v="${k}">${ic(i)}<span>${l}</span>${k === 'today' && dueCount ? `<span class="badge">${dueCount}</span>` : ''}</button>`).join('')}
+  </nav>`;
+  hydratePhotos();
+}
+
+function authView(){
+  return `<div class="auth">
+    <img class="logo" src="icon-192.png" alt="">
+    <h1>Our Plants</h1>
+    <p class="muted" style="margin:6px 0 18px">Sign in with the login set up for you.</p>
+    <form data-form="signIn" autocomplete="on">
+      <label class="f">Email<input type="email" name="email" autocomplete="username" required></label>
+      <label class="f">Password<input type="password" name="password" autocomplete="current-password" required></label>
+      <p class="err" id="authErr"></p>
+      <button class="btn primary block" type="submit" style="margin-top:6px">Sign in</button>
+    </form>
+  </div>`;
+}
+
+function countDue(){
+  let n = 0;
+  pots().forEach(p => { const w = waterInfo(p); if (w.left <= 0 && !w.handledToday) n++; });
+  S.tasks.forEach(t => { if (!t.active || !potById(t.pot_id) || potById(t.pot_id).archived) return; const i = taskInfo(t); if (i.inSeason && i.left <= 0 && !i.doneToday) n++; });
+  return n;
+}
+
+function greeting(){ const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; }
+
+function waterStatus(p, i){
+  if (i.handledToday){
+    const l = i.lastM && (!i.lastW || i.lastM.created_at > i.lastW.created_at) ? i.lastM : i.lastW;
+    const what = l.kind === 'rain' ? 'Rain' : l.kind === 'moist' ? 'Checked, still moist' : 'Watered';
+    return `<span style="color:var(--leaf-ink);font-weight:600">${what} today</span>${l.kind === 'rain' ? '' : ' · ' + esc(who(l.created_by))}`;
+  }
+  if (i.left <= 0) return `<span style="color:var(--terra);font-weight:600">${fmtDue(i.left)}</span> · ${i.lastW ? 'last ' + fmtWhen(i.lastW.created_at) + (i.lastW.kind === 'rain' ? ' (rain)' : ' by ' + esc(who(i.lastW.created_by))) : 'not logged yet'}`;
+  return 'Water ' + (i.left === 1 ? 'tomorrow' : dueOn(i.left)) + (i.lastW ? ' · last ' + fmtDayL(i.lastW.created_at) : '');
+}
+function potRow(p, i, withActions){
+  const ideas = openSugs().filter(x => x.pot_id === p.id).length;
+  const due = i.left <= 0 && !i.handledToday;
+  return `<div class="item">
+    <div class="tap row grow" data-act="openPot" data-id="${p.id}">${thumb(p.cover_photo, 'plant-2', '', p.cover_pos)}
+      <div class="grow"><div class="t">${esc(p.name)}</div><div class="s">${waterStatus(p, i)}</div>
+      ${ideas && !withActions ? `<div class="chips"><span class="pill plain">${ic('bulb')}${plural(ideas, 'suggestion')}</span></div>` : ''}</div></div>
+    ${withActions && due ? `<div class="acts" style="flex-direction:column;gap:6px">
+      <button class="btn primary sm" data-act="water" data-id="${p.id}">${ic('droplet')}Watered</button>
+      <button class="btn sm" data-act="moist" data-id="${p.id}">Still moist</button></div>` : (withActions ? '' : ic('chevron-right', ' style="color:var(--muted)"'))}
+  </div>`;
+}
+function areaSection(key, name, outdoor, sub, chips, open, body){
+  return `<section class="area${open ? ' open' : ''}">
+    <button class="area-h" data-act="toggleArea" data-k="${esc(key)}" aria-expanded="${open}">
+      <span class="area-ic">${ic(outdoor ? 'sun' : 'home')}</span>
+      <span class="grow"><span class="area-n">${esc(name)}</span> <span class="small muted">${esc(sub)}</span>${chips ? `<span class="chips">${chips}</span>` : ''}</span>
+      ${ic(open ? 'chevron-up' : 'chevron-down')}
+    </button>
+    ${open ? `<div class="area-b">${body}</div>` : ''}
+  </section>`;
+}
+function updateNotice(){
+  return S.needsUpdate ? `<div class="notice">${ic('alert-triangle')} Finish the update: run <b>update-2.sql</b> in Supabase’s SQL Editor. Until then, suggestions won’t save.</div>` : '';
+}
+
+function todayView(){
+  const ps = pots();
+  const me = S.profiles[S.user.id];
+  const d = new Date();
+  let h = `<div class="top"><div><p class="muted small">${WD[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}</p><h1>${greeting()}${me && me.display_name ? ', ' + esc(me.display_name.split(' ')[0]) : ''}</h1></div><span class="pill">${ic('sun')}${seasonName()}</span></div>`;
+  h += updateNotice();
+  if (!ps.length) return h + setupEmpty();
+
+  let waterN = 0, jobsN = 0;
+  const sections = areaGroups().map(([area, g]) => {
+    const ids = new Set(g.list.map(p => p.id));
+    const w = g.list.map(p => ({ p, i:waterInfo(p) }));
+    const dueW = w.filter(x => x.i.left <= 0 && !x.i.handledToday);
+    const jobs = activeTasks().filter(t => ids.has(t.pot_id)).map(t => ({ t, i:taskInfo(t) }))
+      .filter(x => x.i.inSeason && x.i.left <= 0 && !x.i.doneToday).sort((a, b) => a.i.left - b.i.left);
+    const ideas = openSugs().filter(x => ids.has(x.pot_id)).length;
+    waterN += dueW.length; jobsN += jobs.length;
+    const order = w.slice().sort((a, b) => ((a.i.left <= 0 && !a.i.handledToday) ? a.i.left - 100 : a.i.left) - ((b.i.left <= 0 && !b.i.handledToday) ? b.i.left - 100 : b.i.left));
+    const chips = [
+      dueW.length ? `<span class="pill terra">${ic('droplet')}${dueW.length} to water</span>` : '',
+      jobs.length ? `<span class="pill amber">${ic('list-check')}${plural(jobs.length, 'job')}</span>` : '',
+      ideas ? `<span class="pill plain">${ic('bulb')}${plural(ideas, 'suggestion')}</span>` : ''
+    ].join('') || `<span class="pill">${ic('check')}All good</span>`;
+    const body = `<div class="list">${order.map(({ p, i }) => potRow(p, i, true)).join('')}${jobs.map(({ t, i }) => taskItem(t, i, true)).join('')}</div>`;
+    return areaSection('t:' + area, area, g.outdoor, plural(g.list.length, 'pot'), chips, isOpen('t:' + area, dueW.length + jobs.length > 0), body);
+  });
+
+  h += `<p class="muted" style="margin:14px 0 2px">${waterN || jobsN ? [waterN ? plural(waterN, 'pot') + ' to water' : '', jobsN ? plural(jobsN, 'job') + ' due' : ''].filter(Boolean).join(' · ') : 'All caught up for today.'}</p>`;
+
+  const exposed = ps.filter(rainCounts);
+  const rainToday = S.logs.find(l => l.kind === 'rain' && isToday(l.created_at));
+  if (exposed.length){
+    h += rainToday
+      ? `<div class="banner" style="margin-top:10px">${ic('cloud-rain')}<div class="grow small">Rain logged ${fmtTime(rainToday.created_at)} by ${esc(who(rainToday.created_by))}. Balcony pots restart from today.</div><button class="btn sm" data-act="undo" data-id="${rainToday.id}">Undo</button></div>`
+      : `<button class="btn block" style="margin-top:10px" data-act="rain">${ic('cloud-rain')}It rained: skip ${plural(exposed.length, 'balcony pot')}</button>`;
+  }
+  h += sections.join('');
+
+  const todays = S.logs.filter(l => isToday(l.created_at) && ['water','moist','task'].includes(l.kind));
+  if (todays.length){
+    h += `<h2>Done today</h2><div class="list">` + todays.map(l => `
+      <div class="item">${thumb(null, l.kind === 'task' ? (l.note === 'Skipped' ? 'player-skip-forward' : 'check') : l.kind === 'moist' ? 'droplet-off' : 'droplet', 'sm')}
+        <div class="grow"><div class="t" style="font-size:14.5px">${esc(logTitle(l))}</div><div class="s">${esc(who(l.created_by))} · ${fmtTime(l.created_at)}</div></div>
+        <button class="btn ghost sm" data-act="undo" data-id="${l.id}">${ic('arrow-back-up')}Undo</button></div>`).join('') + `</div>`;
+  }
+
+  const soon = [];
+  ps.forEach(p => { const i = waterInfo(p); if (i.left >= 1 && i.left <= 7) soon.push({ left:i.left, text:'Water ' + p.name, area:areaOf(p) }); });
+  activeTasks().forEach(t => { const i = taskInfo(t); if (i.inSeason && i.left >= 1 && i.left <= 7) soon.push({ left:i.left, text:t.title + ' · ' + potById(t.pot_id).name, area:areaOf(potById(t.pot_id)) }); });
+  if (soon.length){
+    soon.sort((a, b) => a.left - b.left);
+    h += `<h2>Coming up</h2><div class="list">` + soon.slice(0, 8).map(x => `<div class="item"><span class="pill plain" style="min-width:74px;justify-content:center">${dueOn(x.left)}</span><div class="grow small">${esc(x.text)}<div class="muted" style="font-size:12.5px">${esc(x.area)}</div></div></div>`).join('') + `</div>`;
+  }
+  h += `<h2>This season</h2><div class="tip"><b>${seasonName()} in Brisbane</b>${esc(seasonTip())}</div>`;
+  return h;
+}
+
+function setupEmpty(){
+  return `<div class="card" style="margin-top:18px"><h3>Add your plants</h3>
+    <p class="muted" style="margin:6px 0 14px">Add a pot yourself, or send Claude photos of your plants and paste the plant card it gives you.</p>
+    <button class="btn primary block" data-act="editPot">${ic('plus')}Add a pot</button>
+    <button class="btn block" style="margin-top:8px" data-act="import">${ic('clipboard')}Paste Claude’s plant card</button></div>`;
+}
+
+function taskItem(t, i, showPot){
+  const pot = potById(t.pot_id);
+  const sub = showPot ? esc(pot ? pot.name : '') + ' · ' + (i.left < 0 ? `<span style="color:var(--terra);font-weight:600">${fmtDue(i.left)}</span>` : 'due today')
+    : (!t.active ? 'Paused' : !i.inSeason ? 'Resumes in ' + (nextSeasonMonth(t) || '—') : every(t.every_days) + ' · ' + (i.left <= 0 ? (i.left < 0 ? fmtDue(i.left).toLowerCase() : 'due today') : 'next ' + dueOn(i.left)));
+  return `<div class="item">
+    <div class="tap row grow" data-act="taskInfo" data-id="${t.id}">${thumb(null, TASK_ICON[t.kind] || 'list-check', 'sm')}
+      <div class="grow"><div class="t" style="font-size:15px">${esc(t.title)}</div><div class="s">${sub}${i.last ? ' · last ' + fmtDayL(i.last.created_at) + ' by ' + esc(who(i.last.created_by)) : ''}</div></div></div>
+    ${t.active && i.inSeason ? `<button class="btn ${showPot ? 'primary ' : ''}sm" data-act="taskDone" data-id="${t.id}">${ic('check')}Done</button>` : ''}
+  </div>`;
+}
+
+function potsView(){
+  const ps = pots();
+  let h = `<div class="top"><h1>Plants</h1><button class="btn sm" data-act="editPot">${ic('plus')}Add pot</button></div>`;
+  h += updateNotice();
+  if (!ps.length) return h + setupEmpty();
+  h += `<p class="muted small" style="margin-bottom:2px">${plural(ps.length, 'pot')} · ${plural(S.plants.filter(p => !p.archived && potById(p.pot_id) && !potById(p.pot_id).archived).length, 'plant')}</p>`;
+  h += areaGroups().map(([area, g]) => {
+    const body = `<div class="list">${g.list.map(p => {
+      const pl = plantsIn(p.id), i = waterInfo(p), ideas = openSugs().filter(x => x.pot_id === p.id).length;
+      return `<div class="item tap" data-act="openPot" data-id="${p.id}">${thumb(p.cover_photo, 'plant-2', '', p.cover_pos)}
+        <div class="grow"><div class="t">${esc(p.name)}</div><div class="s">${esc(pl.map(plantLabel).join(', ') || 'No plants yet')}</div>
+        <div class="chips">${i.handledToday ? `<span class="pill">${ic('check')}Done today</span>` : i.left <= 0 ? `<span class="pill terra">${ic('droplet')}${fmtDue(i.left)}</span>` : `<span class="pill sky">${ic('droplet')}${fmtDue(i.left)}</span>`}${ideas ? `<span class="pill plain">${ic('bulb')}${ideas}</span>` : ''}</div></div>${ic('chevron-right', ' style="color:var(--muted)"')}</div>`;
+    }).join('')}</div>`;
+    const plantsN = g.list.reduce((n, p) => n + plantsIn(p.id).length, 0);
+    return areaSection('p:' + area, area, g.outdoor, plural(g.list.length, 'pot') + ' · ' + plural(plantsN, 'plant'), '', isOpen('p:' + area, true), body);
+  }).join('');
+  return h;
+}
+
+function potView(id){
+  const p = potById(id);
+  if (!p) return `<button class="back" data-act="back">${ic('chevron-left')}Back</button><p class="muted">This pot was removed.</p>`;
+  const i = waterInfo(p), pl = plantsIn(id), ts = tasksIn(id);
+  const photos = S.logs.filter(l => l.kind === 'photo' && l.photo_path && l.pot_id === id);
+  const history = S.logs.filter(l => l.pot_id === id && l.kind !== 'photo').slice(0, 12);
+  const s = season();
+  let h = `<button class="back" data-act="back">${ic('chevron-left')}Back</button>
+    <div class="top"><h1>${esc(p.name)}</h1><button class="btn sm" data-act="editPot" data-id="${p.id}">${ic('pencil')}Edit</button></div>
+    <p class="muted small">${ic(p.outdoor ? 'sun' : 'home')} ${esc(areaOf(p))}${spotOf(p) ? ' · ' + esc(spotOf(p)) : ''}${p.size_note ? ' · ' + esc(p.size_note) : ''}</p>
+    <div class="hero">${p.cover_photo ? img(p.cover_photo, p.name, p.cover_pos) : `<span class="ph">${ic('plant-2')}</span>`}
+      ${p.cover_photo ? `<button class="btn sm adj" data-act="adjust" data-t="pot" data-id="${p.id}">${ic('crop')}Adjust</button>` : ''}
+      <button class="btn sm cam" data-act="photo" data-pot="${p.id}">${ic('camera')}Add photo</button></div>
+    <div class="card">
+      <div class="row"><div class="grow"><div style="font-weight:600">${i.handledToday ? 'Checked today' : fmtDue(i.left)}</div>
+      <div class="small muted">Water ${every(i.interval)} in ${seasonName().toLowerCase()}${Number(p.adjust_days) ? ` (includes ${Number(p.adjust_days) > 0 ? '+' : ''}${Number(p.adjust_days)} learned)` : ''}${i.lastW ? ' · last ' + fmtWhen(i.lastW.created_at) + (i.lastW.kind === 'rain' ? ' (rain)' : ' by ' + esc(who(i.lastW.created_by))) : ''}</div></div></div>
+      <div class="acts" style="margin-top:12px">
+        <button class="btn primary sm" data-act="water" data-id="${p.id}">${ic('droplet')}Watered</button>
+        <button class="btn sm" data-act="moist" data-id="${p.id}">${ic('droplet-off')}Still moist</button>
+        ${pl.some(x => x.care && x.care.harvest) ? `<button class="btn sm" data-act="harvest" data-pot="${p.id}">${ic('basket')}Harvest</button>` : ''}
+        <button class="btn sm" data-act="note" data-pot="${p.id}">${ic('notes')}Note</button>
+      </div>
+    </div>`;
+  if (p.care_note) h += `<div class="tip" style="margin-top:12px">${esc(p.care_note)}</div>`;
+  h += sugSection(S.suggestions.filter(x => x.pot_id === id));
+  h += `<h2>Plants</h2>`;
+  h += pl.length ? `<div class="list">` + pl.map(x => `<div class="item tap" data-act="openPlant" data-id="${x.id}">${thumb(x.cover_photo, x.care && x.care.harvest ? 'seeding' : 'leaf', '', x.cover_pos)}
+      <div class="grow"><div class="t">${esc(plantLabel(x))}</div><div class="s">${esc(x.species || '')}${x.species ? ' · ' : ''}${esc(IDS[x.id_status] || '')}</div>
+      </div>${ic('chevron-right', ' style="color:var(--muted)"')}</div>`).join('') + `</div>`
+    : `<div class="card empty">${ic('seeding')}No plants in this pot yet.</div>`;
+  h += `<button class="btn block" style="margin-top:8px" data-act="editPlant" data-pot="${p.id}">${ic('plus')}Add a plant</button>`;
+  h += `<h2>Jobs</h2>`;
+  h += ts.length ? `<div class="list">` + ts.map(t => taskItem(t, taskInfo(t), false)).join('') + `</div>` : `<div class="card empty">${ic('list-check')}No repeating jobs.</div>`;
+  h += `<button class="btn block" style="margin-top:8px" data-act="editTask" data-pot="${p.id}">${ic('plus')}Add a job</button>`;
+  h += `<h2>Watering</h2><div class="card"><dl class="kv">
+      <dt>Summer</dt><dd>${every(Number(p.water_summer))}${s === 'summer' ? ' (now)' : ''}</dd>
+      <dt>Spring and autumn</dt><dd>${every(Number(p.water_shoulder))}${s === 'shoulder' ? ' (now)' : ''}</dd>
+      <dt>Winter</dt><dd>${every(Number(p.water_winter))}${s === 'winter' ? ' (now)' : ''}</dd>
+      <dt>Learned</dt><dd>${Number(p.adjust_days) ? (Number(p.adjust_days) > 0 ? '+' : '') + Number(p.adjust_days) + ' days' : 'No change yet'}</dd>
+      ${p.outdoor ? `<dt>Rain</dt><dd>${rainCounts(p) ? 'Counts as watering' : 'Doesn’t reach this pot'}</dd>` : ''}
+      <dt>Saucer</dt><dd>${p.has_saucer === true ? 'Yes' : p.has_saucer === false ? 'No' : 'Not set'}</dd>
+    </dl><p class="small muted" style="margin-top:10px">Each “Still moist” adds half a day to this pot’s gap, so the schedule learns over time.</p>
+    ${Number(p.adjust_days) ? `<button class="btn sm" style="margin-top:10px" data-act="resetAdjust" data-id="${p.id}">${ic('refresh')}Reset learned gap</button>` : ''}</div>`;
+  if (photos.length){
+    h += `<h2>Photos</h2><div class="grid">` + photos.slice(0, 30).map(l => `<button data-act="viewPhoto" data-id="${l.id}" aria-label="Photo from ${esc(fmtDay(l.created_at))}">${img(l.photo_path)}</button>`).join('') + `</div>`;
+  }
+  if (history.length){
+    h += `<h2>Recent</h2><div class="list">` + history.map(entryItem).join('') + `</div>`;
+  }
+  return h;
+}
+
+function plantView(id){
+  const x = plantById(id);
+  if (!x) return `<button class="back" data-act="back">${ic('chevron-left')}Back</button><p class="muted">This plant was removed.</p>`;
+  const pot = potById(x.pot_id);
+  const photos = S.logs.filter(l => l.kind === 'photo' && l.photo_path && l.plant_id === id);
+  const harvests = S.logs.filter(l => l.kind === 'harvest' && l.plant_id === id);
+  const care = x.care || {};
+  let h = `<button class="back" data-act="back">${ic('chevron-left')}${esc(pot ? pot.name : 'Back')}</button>
+    <div class="top"><div><h1>${esc(x.common_name)}</h1>${x.variety ? `<p class="muted">‘${esc(x.variety)}’</p>` : ''}</div><button class="btn sm" data-act="editPlant" data-id="${x.id}">${ic('pencil')}Edit</button></div>
+    <div class="hero">${x.cover_photo ? img(x.cover_photo, x.common_name, x.cover_pos) : `<span class="ph">${ic(care.harvest ? 'seeding' : 'leaf')}</span>`}
+      ${x.cover_photo ? `<button class="btn sm adj" data-act="adjust" data-t="plant" data-id="${x.id}">${ic('crop')}Adjust</button>` : ''}
+      <button class="btn sm cam" data-act="photo" data-pot="${x.pot_id}" data-plant="${x.id}">${ic('camera')}Add photo</button></div>
+    <div class="chips" style="margin-bottom:12px"><span class="pill ${x.id_status === 'unsure' ? 'amber' : ''}">${ic(x.id_status === 'unsure' ? 'help-circle' : 'leaf')}${esc(IDS[x.id_status] || 'ID')}</span>${dogPill(x.dog_safety)}</div>
+    <div class="card"><dl class="kv"><dt>Species</dt><dd><i>${esc(x.species || 'Not set')}</i></dd>${x.planted_on ? `<dt>Planted</dt><dd>${esc(fmtDay(x.planted_on))}</dd>` : ''}</dl>
+    ${x.id_note ? `<p class="small muted" style="margin-top:8px">${esc(x.id_note)}</p>` : ''}
+    ${x.dog_note ? `<p class="small" style="margin-top:8px">${ic('paw')} ${esc(x.dog_note)}</p>` : ''}</div>`;
+  const careHtml = CARE_KEYS.filter(([k]) => care[k]).map(([k, i, l]) => `<h4>${ic(i)}${l}</h4><p>${esc(care[k])}</p>`).join('');
+  h += `<h2>Care</h2>` + (careHtml ? `<div class="card care" style="padding-top:2px">${careHtml}</div>` : `<div class="card empty">${ic('message-chatbot')}No care notes yet. Ask Claude with a photo to fill these in.</div>`);
+  if (harvests.length){
+    const tot = {}; harvests.forEach(l => { const u = l.unit || 'fruit'; tot[u] = (tot[u] || 0) + Number(l.qty || 0); });
+    h += `<h2>Harvest</h2><div class="stats">${Object.entries(tot).map(([u, n]) => `<div class="stat"><div class="n">${Math.round(n * 10) / 10}</div><div class="small muted">${esc(unitLabel(u, n))} picked</div></div>`).join('')}<div class="stat"><div class="n">${harvests.length}</div><div class="small muted">${harvests.length === 1 ? 'pick' : 'picks'} logged</div></div></div>`;
+  }
+  h += sugSection(S.suggestions.filter(s => s.plant_id === id));
+  h += `<div class="acts" style="margin-top:14px">${care.harvest ? `<button class="btn sm" data-act="harvest" data-pot="${x.pot_id}" data-plant="${x.id}">${ic('basket')}Log harvest</button>` : ''}<button class="btn sm" data-act="ask" data-plant="${x.id}">${ic('message-chatbot')}Ask Claude</button></div>`;
+  if (photos.length){
+    h += `<h2>Photos</h2><div class="grid">` + photos.slice(0, 30).map(l => `<button data-act="viewPhoto" data-id="${l.id}" aria-label="Photo from ${esc(fmtDay(l.created_at))}">${img(l.photo_path)}</button>`).join('') + `</div>`;
+  }
+  return h;
+}
+
+function sugSection(list){
+  if (!list.length) return '';
+  const open = list.filter(x => x.status === 'open'), closed = list.filter(x => x.status !== 'open');
+  let h = `<h2>Suggestions</h2>`;
+  h += open.length ? `<div class="list">${open.map(sugItem).join('')}</div>` : `<div class="card small muted" style="padding:12px 14px">${ic('bulb')} Nothing open. You’ve decided on all of these.</div>`;
+  if (closed.length){
+    h += `<button class="btn ghost sm" style="margin-top:6px" data-act="toggleSugHist">${S.showSugHist ? 'Hide' : 'Show'} decided (${closed.length})</button>`;
+    if (S.showSugHist) h += `<div class="list" style="margin-top:6px">${closed.map(sugItem).join('')}</div>`;
+  }
+  return h;
+}
+function sugItem(x){
+  const pl = plantById(x.plant_id);
+  if (x.status === 'open') return `<div class="item" style="align-items:flex-start">${thumb(null, 'bulb', 'sm')}
+    <div class="grow"><div class="t" style="font-size:15px">${esc(x.title)}</div>${pl ? `<div class="s">${esc(plantLabel(pl))}</div>` : ''}
+    ${x.detail ? `<p class="small" style="margin-top:4px">${esc(x.detail)}</p>` : ''}
+    <div class="acts" style="margin-top:8px"><button class="btn primary sm" data-act="sugDone" data-id="${x.id}">${ic('check')}Done</button><button class="btn sm" data-act="sugDismiss" data-id="${x.id}">Not for us</button></div></div></div>`;
+  return `<div class="item">${thumb(null, x.status === 'done' ? 'check' : 'x', 'sm')}
+    <div class="grow"><div class="t" style="font-size:14.5px">${esc(x.title)}</div><div class="s">${x.status === 'done' ? 'Done' : 'Not for us'}${x.decided_by ? ' · ' + esc(who(x.decided_by)) : ''}${x.decided_at ? ' · ' + fmtDayL(x.decided_at) : ''}</div></div>
+    <button class="btn ghost sm" data-act="sugReopen" data-id="${x.id}">Reopen</button></div>`;
+}
+
+function unitLabel(u, n){ if (u === 'fruit') return n === 1 ? 'fruit' : 'fruit'; if (u === 'g') return 'grams'; if (u === 'bunch') return n === 1 ? 'bunch' : 'bunches'; return u; }
+
+function logTitle(l){
+  const pot = potById(l.pot_id), pl = plantById(l.plant_id), task = S.tasks.find(t => t.id === l.task_id);
+  const pn = pot ? pot.name : 'a pot';
+  switch (l.kind){
+    case 'water': return 'Watered ' + pn;
+    case 'moist': return 'Checked ' + pn + ': still moist';
+    case 'rain': return 'Rain: balcony pots watered';
+    case 'task': return (l.note === 'Skipped' ? 'Skipped: ' : '') + (task ? task.title : 'Job') + (pot ? ' · ' + pn : '');
+    case 'harvest': return 'Picked ' + (l.qty != null ? Math.round(Number(l.qty) * 10) / 10 + ' ' + (l.unit === 'g' ? 'g of ' : l.unit === 'bunch' ? (Number(l.qty) === 1 ? 'bunch of ' : 'bunches of ') : '') : '') + (pl ? plantLabel(pl) : pn);
+    case 'photo': return 'Photo' + (pl ? ' of ' + plantLabel(pl) : ' of ' + pn);
+    case 'note': return pl ? plantLabel(pl) : pot ? pn : 'Note';
+    case 'idea': return 'Did: ' + (l.note || 'a suggestion');
+    default: return l.kind;
+  }
+}
+const LOG_ICON = { water:'droplet', moist:'droplet-off', rain:'cloud-rain', task:'check', harvest:'basket', photo:'camera', note:'notes', idea:'bulb' };
+function entryItem(l){
+  const showNote = l.note && !(l.kind === 'task' && l.note === 'Skipped') && l.kind !== 'idea';
+  return `<div class="item" style="align-items:flex-start">${thumb(null, LOG_ICON[l.kind] || 'notes', 'sm')}
+    <div class="grow"><div class="t" style="font-size:14.5px">${esc(logTitle(l))}</div>
+    ${showNote ? `<p style="font-size:14.5px;margin-top:3px">${esc(l.note)}</p>` : ''}
+    ${l.photo_path ? `<img class="entry-photo" data-photo="${esc(l.photo_path)}" data-act="viewPhoto" data-id="${l.id}" alt=""${urlCache[l.photo_path] ? ` src="${esc(urlCache[l.photo_path])}"` : ''}>` : ''}
+    <div class="s">${esc(who(l.created_by))} · ${fmtWhen(l.created_at)}</div></div>
+    ${l.kind !== 'photo' ? `<button class="btn ghost sm" data-act="delLog" data-id="${l.id}" aria-label="Delete entry">${ic('x')}</button>` : ''}</div>`;
+}
+
+function journalView(){
+  const F = [['all','All'],['water','Watering'],['task','Jobs'],['harvest','Harvests'],['photo','Photos'],['note','Notes']];
+  const match = l => S.filter === 'all' || l.kind === S.filter || (S.filter === 'water' && ['water','moist','rain'].includes(l.kind));
+  const list = S.logs.filter(match).slice(0, 150);
+  let h = `<div class="top"><h1>Journal</h1></div>
+    <div class="acts" style="margin-top:10px"><button class="btn sm" data-act="note">${ic('notes')}Note</button><button class="btn sm" data-act="harvest">${ic('basket')}Harvest</button><button class="btn sm" data-act="photoPick">${ic('camera')}Photo</button></div>
+    <div class="filters">${F.map(([k, l]) => `<button class="${S.filter === k ? 'on' : ''}" data-act="filter" data-v="${k}">${l}</button>`).join('')}</div>`;
+  if (S.filter === 'harvest'){
+    const tot = {};
+    S.logs.filter(l => l.kind === 'harvest').forEach(l => { const k = (plantById(l.plant_id) ? plantLabel(plantById(l.plant_id)) : 'Other') + '|' + (l.unit || 'fruit'); tot[k] = (tot[k] || 0) + Number(l.qty || 0); });
+    const rows = Object.entries(tot);
+    if (rows.length) h += `<div class="stats" style="margin:10px 0">${rows.map(([k, n]) => { const [name, u] = k.split('|'); return `<div class="stat"><div class="n">${Math.round(n * 10) / 10}<span class="small muted"> ${esc(u === 'g' ? 'g' : u === 'bunch' ? 'bunches' : '')}</span></div><div class="small muted">${esc(name)}</div></div>`; }).join('')}</div>`;
+  }
+  if (!list.length) return h + `<div class="card empty" style="margin-top:12px">${ic('notes')}Nothing logged yet.</div>`;
+  let last = '';
+  list.forEach(l => {
+    const d = fmtDay(l.created_at);
+    if (d !== last){ if (last) h += `</div>`; h += `<div class="day">${esc(d)}</div><div class="list">`; last = d; }
+    h += entryItem(l);
+  });
+  return h + `</div>`;
+}
+
+function moreView(){
+  const me = S.profiles[S.user.id];
+  return `<div class="top"><h1>More</h1></div>${updateNotice()}
+    <h2>Claude</h2>
+    <div class="list">
+      <div class="item tap" data-act="ask">${thumb(null, 'message-chatbot', 'sm')}<div class="grow"><div class="t">Ask Claude</div><div class="s">Identify a plant, diagnose a problem or review our care. Copies a ready-made message with all the details.</div></div>${ic('chevron-right')}</div>
+      <div class="item tap" data-act="import">${thumb(null, 'clipboard', 'sm')}<div class="grow"><div class="t">Paste Claude’s plant card</div><div class="s">Adds or updates plants, care notes and jobs from Claude’s reply.</div></div>${ic('chevron-right')}</div>
+    </div>
+    <h2>Garden</h2>
+    <div class="list">
+      <div class="item tap" data-act="editPot">${thumb(null, 'plus', 'sm')}<div class="grow"><div class="t">Add a pot</div></div>${ic('chevron-right')}</div>
+      <div class="item tap" data-act="backup">${thumb(null, 'download', 'sm')}<div class="grow"><div class="t">Back up everything</div><div class="s">Saves all your pots, plants and logs as a file.</div></div>${ic('chevron-right')}</div>
+    </div>
+    <h2>You</h2>
+    <div class="list">
+      <div class="item tap" data-act="name">${thumb(null, 'user', 'sm')}<div class="grow"><div class="t">${esc(me && me.display_name ? me.display_name : 'Set your name')}</div><div class="s">${esc(S.user.email || '')}</div></div>${ic('pencil')}</div>
+      <div class="item tap" data-act="signOut">${thumb(null, 'logout', 'sm')}<div class="grow"><div class="t">Sign out</div></div></div>
+    </div>
+    <h2>Home Screen</h2>
+    <div class="card small">On iPhone, open this page in Safari, tap Share, then <b>Add to Home Screen</b>. It opens full screen like an app. Sign in once inside the Home Screen app; it keeps its own sign-in, separate from Safari.</div>
+    <p class="small muted" style="text-align:center;margin-top:18px">${store.mode === 'demo' ? 'Demo mode: nothing is saved.' : 'Synced live between your phones.'}</p>`;
+}
+
+/* ---------- photos ---------- */
+async function hydratePhotos(){
+  const els = [...document.querySelectorAll('img[data-photo]')];
+  const need = [...new Set(els.map(e => e.dataset.photo).filter(p => !urlCache[p]))];
+  if (need.length){
+    try { Object.assign(urlCache, await store.urls(need)); } catch (e) { console.warn('photo urls', e); }
+  }
+  els.forEach(e => { const u = urlCache[e.dataset.photo]; if (u && e.getAttribute('src') !== u) e.src = u; });
+}
+setInterval(() => { Object.keys(urlCache).forEach(k => delete urlCache[k]); }, 50 * 60 * 1000);
+
+async function compress(file){
+  const url = URL.createObjectURL(file);
+  try {
+    const im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Couldn’t read that photo.')); i.src = url; });
+    const max = 1600, k = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight));
+    const c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
+    c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.82));
+    if (!blob) throw new Error('Couldn’t process that photo.');
+    return blob;
+  } finally { URL.revokeObjectURL(url); }
+}
+
+let photoTarget = null;
+function pickPhoto(potId, plantId){ photoTarget = { potId, plantId }; const f = $('#file'); f.value = ''; f.click(); }
+$('#file').addEventListener('change', async e => {
+  const file = e.target.files && e.target.files[0];
+  if (!file || !photoTarget) return;
+  const { potId, plantId } = photoTarget; photoTarget = null;
+  toast('Uploading photo…', 8000);
+  try {
+    const blob = await compress(file);
+    const path = await store.upload(blob);
+    const [row] = await store.insert('logs', { kind:'photo', pot_id:potId || null, plant_id:plantId || null, photo_path:path, note:'' });
+    S.logs.unshift(row);
+    if (plantId && !plantById(plantId).cover_photo) Object.assign(plantById(plantId), await store.update('plants', plantId, { cover_photo:path, cover_pos:null }));
+    if (potId && !plantId && !potById(potId).cover_photo) Object.assign(potById(potId), await store.update('pots', potId, { cover_photo:path, cover_pos:null }));
+    render(); toast('Photo added');
+  } catch (err) { console.error(err); toast(errMsg(err)); }
+});
+
+/* ---------- sheets and toasts ---------- */
+let toastTimer;
+function toast(msg, ms = 2400){ const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), ms); }
+let sheetLocked = false;
+function openSheet(html, locked = false){ $('#sheet').innerHTML = html; $('#sheet-wrap').hidden = false; sheetLocked = locked; hydrateSheetPhotos(); }
+function closeSheet(force){ if (sheetLocked && !force) return; $('#sheet-wrap').hidden = true; $('#sheet').innerHTML = ''; sheetLocked = false; }
+function hydrateSheetPhotos(){ document.querySelectorAll('#sheet img[data-photo]').forEach(e => { const u = urlCache[e.dataset.photo]; if (u) e.src = u; }); hydratePhotos(); }
+function errMsg(e){ const m = (e && e.message) || ''; if (/fetch|network|Failed/i.test(m)) return 'No connection. Try again when you’re back online.'; return m ? 'Couldn’t save: ' + m : 'Something went wrong. Try again.'; }
+const potOptions = sel => pots().map(p => `<option value="${p.id}"${p.id === sel ? ' selected' : ''}>${esc(p.name)}</option>`).join('');
+
+/* ---------- actions ---------- */
+async function logIt(row, msg){
+  const [r] = await store.insert('logs', row);
+  S.logs.unshift(r); render(); if (msg) toast(msg);
+  return r;
+}
+const A = {
+  tab(el){ S.tab = el.dataset.v; S.stack = []; render(); scrollTo(0, 0); },
+  back(){ S.stack.pop(); render(); },
+  openPot(el){ S.stack.push({ type:'pot', id:el.dataset.id }); render(); scrollTo(0, 0); },
+  openPlant(el){ S.stack.push({ type:'plant', id:el.dataset.id }); render(); scrollTo(0, 0); },
+  closeSheet(){ closeSheet(); },
+  reload(){ load(); },
+  filter(el){ S.filter = el.dataset.v; render(); },
+  async water(el){ const p = potById(el.dataset.id); await logIt({ kind:'water', pot_id:p.id }, 'Watered ' + p.name); },
+  async moist(el){
+    const p = potById(el.dataset.id);
+    await logIt({ kind:'moist', pot_id:p.id }, 'Got it. Check again tomorrow.');
+    const adj = Math.min(4, Number(p.adjust_days || 0) + 0.5);
+    Object.assign(p, await store.update('pots', p.id, { adjust_days:adj })); render();
+  },
+  rain(){
+    const n = pots().filter(rainCounts).length;
+    openSheet(`<h3>It rained?</h3><p class="muted">This counts as watering for ${plural(n, 'balcony pot')} that rain reaches. Their timers restart from today.</p>
+      <div class="sheet-acts"><button class="btn" data-act="closeSheet">Cancel</button><button class="btn primary" data-act="rainYes">${ic('cloud-rain')}Log rain</button></div>`);
+  },
+  async rainYes(){ closeSheet(); await logIt({ kind:'rain', pot_id:null }, 'Rain logged'); },
+  async undo(el){
+    const l = S.logs.find(x => x.id === el.dataset.id); if (!l) return;
+    await store.remove('logs', l.id); S.logs = S.logs.filter(x => x.id !== l.id);
+    if (l.kind === 'moist'){ const p = potById(l.pot_id); if (p && Number(p.adjust_days) > 0) Object.assign(p, await store.update('pots', p.id, { adjust_days:Math.max(0, Number(p.adjust_days) - 0.5) })); }
+    render(); toast('Undone');
+  },
+  delLog(el){
+    const l = S.logs.find(x => x.id === el.dataset.id); if (!l) return;
+    openSheet(`<h3>Delete this entry?</h3><p class="muted">${esc(logTitle(l))}, ${esc(fmtWhen(l.created_at))}.</p>
+      <div class="sheet-acts"><button class="btn" data-act="closeSheet">Cancel</button><button class="btn danger" data-act="delLogYes" data-id="${l.id}">${ic('trash')}Delete</button></div>`);
+  },
+  async delLogYes(el){ closeSheet(); await A.undo(el); },
+  async resetAdjust(el){ const p = potById(el.dataset.id); Object.assign(p, await store.update('pots', p.id, { adjust_days:0 })); render(); toast('Learned gap reset'); },
+  async taskDone(el){ const t = S.tasks.find(x => x.id === el.dataset.id); closeSheet(true); await logIt({ kind:'task', task_id:t.id, pot_id:t.pot_id, plant_id:t.plant_id }, 'Done: ' + t.title); },
+  async taskSkip(el){ const t = S.tasks.find(x => x.id === el.dataset.id); closeSheet(true); await logIt({ kind:'task', task_id:t.id, pot_id:t.pot_id, plant_id:t.plant_id, note:'Skipped' }, 'Skipped until next time'); },
+  taskInfo(el){
+    const t = S.tasks.find(x => x.id === el.dataset.id), i = taskInfo(t), pot = potById(t.pot_id);
+    openSheet(`<h3>${esc(t.title)}</h3><p class="muted small">${esc(pot ? pot.name : '')} · ${every(t.every_days)}${i.inSeason ? '' : ' · paused until ' + esc(nextSeasonMonth(t) || '')}</p>
+      ${t.detail ? `<p style="margin-top:10px">${esc(t.detail)}</p>` : ''}
+      <p class="small muted" style="margin-top:10px">${i.last ? 'Last done ' + esc(fmtWhen(i.last.created_at)) + ' by ' + esc(who(i.last.created_by)) + '.' : 'Not logged yet.'} ${i.inSeason ? (i.left <= 0 ? 'Due now.' : 'Next due ' + dueOn(i.left) + '.') : ''}</p>
+      <div class="sheet-acts"><button class="btn" data-act="editTask" data-id="${t.id}">${ic('pencil')}Edit</button>${t.active ? `<button class="btn" data-act="taskSkip" data-id="${t.id}">Skip</button><button class="btn primary" data-act="taskDone" data-id="${t.id}">${ic('check')}Done</button>` : ''}</div>`);
+  },
+  photo(el){ pickPhoto(el.dataset.pot, el.dataset.plant); },
+  photoPick(){
+    if (!pots().length) return toast('Add a pot first');
+    openSheet(`<h3>Add a photo</h3><form data-form="photoFor"><label class="f">Which pot?<select name="pot">${potOptions()}</select></label>
+      <label class="f">Which plant? (optional)<select name="plant"><option value="">Whole pot</option>${S.plants.filter(p => !p.archived).map(p => `<option value="${p.id}" data-pot="${p.pot_id}">${esc(plantLabel(p))} · ${esc((potById(p.pot_id) || {}).name || '')}</option>`).join('')}</select></label>
+      <div class="sheet-acts"><button type="button" class="btn" data-act="closeSheet">Cancel</button><button class="btn primary" type="submit">${ic('camera')}Choose photo</button></div></form>`);
+  },
+  viewPhoto(el){
+    const l = S.logs.find(x => x.id === el.dataset.id); if (!l) return;
+    const pl = plantById(l.plant_id), pot = potById(l.pot_id);
+    openSheet(`<div class="viewer">${img(l.photo_path)}</div>
+      <p style="margin-top:10px;font-weight:600">${esc(logTitle(l))}</p><p class="small muted">${esc(who(l.created_by))} · ${esc(fmtWhen(l.created_at))}</p>
+      <div class="acts" style="margin-top:14px">
+        ${pot ? `<button class="btn sm" data-act="setCover" data-id="${l.id}" data-t="pot">Use as pot photo</button>` : ''}
+        ${pl ? `<button class="btn sm" data-act="setCover" data-id="${l.id}" data-t="plant">Use as plant photo</button>` : ''}
+        <button class="btn sm" data-act="ask" data-pot="${l.pot_id || ''}" data-plant="${l.plant_id || ''}">${ic('message-chatbot')}Ask Claude</button>
+        <button class="btn sm danger" data-act="delPhoto" data-id="${l.id}">${ic('trash')}Delete</button>
+      </div>`);
+  },
+  async setCover(el){
+    const l = S.logs.find(x => x.id === el.dataset.id);
+    if (el.dataset.t === 'pot') Object.assign(potById(l.pot_id), await store.update('pots', l.pot_id, { cover_photo:l.photo_path, cover_pos:null }));
+    else Object.assign(plantById(l.plant_id), await store.update('plants', l.plant_id, { cover_photo:l.photo_path, cover_pos:null }));
+    closeSheet(); render(); toast('Photo updated');
+  },
+  delPhoto(el){
+    openSheet(`<h3>Delete this photo?</h3><p class="muted">It will be removed for both of you. This can’t be undone.</p>
+      <div class="sheet-acts"><button class="btn" data-act="closeSheet">Cancel</button><button class="btn danger" data-act="delPhotoYes" data-id="${el.dataset.id}">${ic('trash')}Delete</button></div>`);
+  },
+  async delPhotoYes(el){
+    const l = S.logs.find(x => x.id === el.dataset.id); closeSheet();
+    await store.remove('logs', l.id); S.logs = S.logs.filter(x => x.id !== l.id);
+    for (const p of S.pots) if (p.cover_photo === l.photo_path) Object.assign(p, await store.update('pots', p.id, { cover_photo:null, cover_pos:null }));
+    for (const p of S.plants) if (p.cover_photo === l.photo_path) Object.assign(p, await store.update('plants', p.id, { cover_photo:null, cover_pos:null }));
+    try { await store.removePhoto(l.photo_path); } catch (e) { console.warn(e); }
+    render(); toast('Photo deleted');
+  },
+  note(el){
+    const potId = el && el.dataset ? el.dataset.pot : '';
+    openSheet(`<h3>Add a note</h3><form data-form="note"><label class="f">Pot<select name="pot"><option value="">General</option>${potOptions(potId)}</select></label>
+      <label class="f">Note<textarea name="note" required placeholder="First flowers on the cucumber"></textarea></label><p class="err" data-err></p>
+      <div class="sheet-acts"><button type="button" class="btn" data-act="closeSheet">Cancel</button><button class="btn primary" type="submit">Save</button></div></form>`);
+  },
+  harvest(el){
+    const potId = el && el.dataset ? el.dataset.pot : '', plantId = el && el.dataset ? el.dataset.plant : '';
+    const edible = S.plants.filter(p => !p.archived && p.care && p.care.harvest && potById(p.pot_id));
+    if (!edible.length) return toast('No plants with a harvest set up yet');
+    const sel = plantId || (edible.find(p => p.pot_id === potId) || edible[0]).id;
+    openSheet(`<h3>Log a harvest</h3><form data-form="harvest">
+      <label class="f">Plant<select name="plant">${edible.map(p => `<option value="${p.id}"${p.id === sel ? ' selected' : ''}>${esc(plantLabel(p))}</option>`).join('')}</select></label>
+      <div class="two"><label class="f">Amount<input name="qty" type="number" inputmode="decimal" min="0" step="any" required value="1"></label>
+      <label class="f">Unit<select name="unit"><option value="fruit">fruit</option><option value="g">grams</option><option value="bunch">bunch</option></select></label></div>
+      <label class="f">Note (optional)<input name="note" placeholder="Biggest one yet"></label><p class="err" data-err></p>
+      <div class="sheet-acts"><button type="button" class="btn" data-act="closeSheet">Cancel</button><button class="btn primary" type="submit">${ic('basket')}Save</button></div></form>`);
+  },
+  editPot(el){
+    const p = el && el.dataset && el.dataset.id ? potById(el.dataset.id) : null;
+    const v = p ? Object.assign({}, p, { area:areaOf(p), spot:spotOf(p) }) : { name:'', area:'', spot:'', outdoor:false, gets_rain:true, size_note:'', has_saucer:null, water_summer:7, water_shoulder:10, water_winter:14, care_note:'' };
+    openSheet(`<h3>${p ? 'Edit pot' : 'Add a pot'}</h3><form data-form="pot" data-id="${p ? p.id : ''}" class="${v.outdoor ? 'is-out' : 'is-in'}">
+      <label class="f">Name<input name="name" required value="${esc(v.name)}" placeholder="Fiddle leaf fig"></label>
+      <p class="flabel">Where is it?</p>
+      <div class="seg"><label><input type="radio" name="loc" value="in"${v.outdoor ? '' : ' checked'}><span>${ic('home')}Indoor</span></label><label><input type="radio" name="loc" value="out"${v.outdoor ? ' checked' : ''}><span>${ic('sun')}Balcony</span></label></div>
+      <label class="f" data-in>Room<input name="area" list="roomList" value="${esc(v.outdoor ? '' : v.area)}" placeholder="Living room"><datalist id="roomList">${rooms().map(r => `<option value="${esc(r)}">`).join('')}</datalist></label>
+      <div class="two"><label class="f">Spot (optional)<input name="spot" value="${esc(v.spot)}" placeholder="By the window"></label><label class="f">Pot size<input name="size_note" value="${esc(v.size_note)}" placeholder="30 cm"></label></div>
+      <label class="check" data-out><input type="checkbox" name="gets_rain"${v.gets_rain ? ' checked' : ''}>Rain reaches it</label>
+      <label class="check"><input type="checkbox" name="has_saucer"${v.has_saucer ? ' checked' : ''}>Sits in a saucer</label>
+      <p class="flabel">Water every … days</p>
+      <div class="three"><label class="f" style="margin-top:4px">Summer<input name="water_summer" type="number" min="1" max="60" step="1" required value="${esc(v.water_summer)}"></label>
+      <label class="f" style="margin-top:4px">Spr/Aut<input name="water_shoulder" type="number" min="1" max="60" step="1" required value="${esc(v.water_shoulder)}"></label>
+      <label class="f" style="margin-top:4px">Winter<input name="water_winter" type="number" min="1" max="60" step="1" required value="${esc(v.water_winter)}"></label></div>
+      <label class="f">Care note<textarea name="care_note" placeholder="Anything to remember about this pot">${esc(v.care_note)}</textarea></label>
+      <p class="err" data-err></p>
+      <div class="sheet-acts">${p ? `<button type="button" class="btn danger" data-act="archivePot" data-id="${p.id}">${ic('trash')}Remove</button>` : `<button type="button" class="btn" data-act="closeSheet">Cancel</button>`}<button class="btn primary" type="submit">Save</button></div></form>`);
+  },
+  archivePot(el){
+    openSheet(`<h3>Remove this pot?</h3><p class="muted">It disappears from the app for both of you. Its history stays in your backups and the journal.</p>
+      <div class="sheet-acts"><button class="btn" data-act="closeSheet">Cancel</button><button class="btn danger" data-act="archivePotYes" data-id="${el.dataset.id}">Remove pot</button></div>`);
+  },
+  async archivePotYes(el){ const id = el.dataset.id; Object.assign(potById(id), await store.update('pots', id, { archived:true })); closeSheet(); S.stack = []; render(); toast('Pot removed'); },
+  editPlant(el){
+    const x = el.dataset.id ? plantById(el.dataset.id) : null;
+    const v = x || { pot_id:el.dataset.pot, common_name:'', variety:'', species:'', id_status:'told', id_note:'', dog_safety:'unknown', dog_note:'', care:{}, planted_on:'' };
+    const c = v.care || {};
+    openSheet(`<h3>${x ? 'Edit plant' : 'Add a plant'}</h3><form data-form="plant" data-id="${x ? x.id : ''}">
+      <label class="f">Pot<select name="pot_id">${potOptions(v.pot_id)}</select></label>
+      <label class="f">Name<input name="common_name" required value="${esc(v.common_name)}" placeholder="Basil"></label>
+      <div class="two"><label class="f">Variety<input name="variety" value="${esc(v.variety)}"></label><label class="f">Species<input name="species" value="${esc(v.species)}"></label></div>
+      <div class="two"><label class="f">ID<select name="id_status">${Object.entries(IDS).map(([k, l]) => `<option value="${k}"${v.id_status === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+      <label class="f">Pets<select name="dog_safety">${Object.entries(DOG).map(([k, d]) => `<option value="${k}"${v.dog_safety === k ? ' selected' : ''}>${d.label}</option>`).join('')}</select></label></div>
+      <label class="f">ID note<input name="id_note" value="${esc(v.id_note)}"></label>
+      <label class="f">Pet note<input name="dog_note" value="${esc(v.dog_note)}"></label>
+      <label class="f">Planted<input name="planted_on" type="date" value="${esc(v.planted_on || '')}"></label>
+      ${CARE_KEYS.map(([k, , l]) => `<label class="f">${l}<textarea name="care_${k}" rows="2">${esc(c[k] || '')}</textarea></label>`).join('')}
+      <p class="err" data-err></p>
+      <div class="sheet-acts">${x ? `<button type="button" class="btn danger" data-act="archivePlant" data-id="${x.id}">${ic('trash')}Remove</button>` : `<button type="button" class="btn" data-act="closeSheet">Cancel</button>`}<button class="btn primary" type="submit">Save</button></div></form>`);
+  },
+  archivePlant(el){
+    openSheet(`<h3>Remove this plant?</h3><p class="muted">It disappears from its pot for both of you. Its photos and history stay in the journal.</p>
+      <div class="sheet-acts"><button class="btn" data-act="closeSheet">Cancel</button><button class="btn danger" data-act="archivePlantYes" data-id="${el.dataset.id}">Remove plant</button></div>`);
+  },
+  async archivePlantYes(el){ const id = el.dataset.id; Object.assign(plantById(id), await store.update('plants', id, { archived:true })); closeSheet(); if (S.stack.length && S.stack[S.stack.length - 1].id === id) S.stack.pop(); render(); toast('Plant removed'); },
+  editTask(el){
+    const t = el.dataset.id ? S.tasks.find(x => x.id === el.dataset.id) : null;
+    const v = t || { pot_id:el.dataset.pot, plant_id:null, kind:'feed', title:'', detail:'', every_days:7, months:[1,2,3,4,5,6,7,8,9,10,11,12], active:true };
+    openSheet(`<h3>${t ? 'Edit job' : 'Add a job'}</h3><form data-form="task" data-id="${t ? t.id : ''}">
+      <label class="f">What<input name="title" required value="${esc(v.title)}" placeholder="Liquid feed"></label>
+      <div class="two"><label class="f">Pot<select name="pot_id">${potOptions(v.pot_id)}</select></label>
+      <label class="f">Type<select name="kind">${[['feed','Feeding'],['prune','Pruning'],['check','Check'],['other','Other']].map(([k, l]) => `<option value="${k}"${v.kind === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label></div>
+      <label class="f">Every … days<input name="every_days" type="number" min="1" max="365" step="1" required value="${esc(v.every_days)}"></label>
+      <p style="margin-top:12px;font-size:13px;font-weight:600;color:var(--muted)">Active months</p>
+      <div class="months">${MON.map((m, i) => `<label><input type="checkbox" name="m" value="${i + 1}"${(v.months || []).includes(i + 1) ? ' checked' : ''}><span>${m}</span></label>`).join('')}</div>
+      <label class="f">How to<textarea name="detail">${esc(v.detail)}</textarea></label>
+      <label class="check"><input type="checkbox" name="active"${v.active ? ' checked' : ''}>Active</label>
+      <p class="err" data-err></p>
+      <div class="sheet-acts">${t ? `<button type="button" class="btn danger" data-act="delTask" data-id="${t.id}">${ic('trash')}Delete</button>` : `<button type="button" class="btn" data-act="closeSheet">Cancel</button>`}<button class="btn primary" type="submit">Save</button></div></form>`);
+  },
+  delTask(el){
+    openSheet(`<h3>Delete this job?</h3><p class="muted">Past “done” entries stay in the journal.</p>
+      <div class="sheet-acts"><button class="btn" data-act="closeSheet">Cancel</button><button class="btn danger" data-act="delTaskYes" data-id="${el.dataset.id}">Delete job</button></div>`);
+  },
+  async delTaskYes(el){ await store.remove('tasks', el.dataset.id); S.tasks = S.tasks.filter(t => t.id !== el.dataset.id); closeSheet(); render(); toast('Job deleted'); },
+  name(){ nameSheet(false); },
+  toggleArea(el){ const k = el.dataset.k; COLL[k] = el.getAttribute('aria-expanded') !== 'true'; try { localStorage.setItem('areas', JSON.stringify(COLL)); } catch (e) {} render(); },
+  toggleSugHist(){ S.showSugHist = !S.showSugHist; render(); },
+  adjust(el){ adjustSheet(el.dataset.t, el.dataset.id); },
+  adjReset(){ if (!ADJ) return; ADJ.u = 50; ADJ.v = 50; ADJ.z = 1; const z = $('#adjZoom'); if (z) z.value = 1; adjDraw(); },
+  async adjSave(el){
+    if (!ADJ) return; el.disabled = true;
+    const pos = computePos(ADJ.u, ADJ.v, ADJ.z, ADJ.w, ADJ.h);
+    const row = ADJ.t === 'pot' ? potById(ADJ.id) : plantById(ADJ.id);
+    Object.assign(row, await store.update(ADJ.t === 'pot' ? 'pots' : 'plants', ADJ.id, { cover_pos:pos }));
+    ADJ = null; closeSheet(); render(); toast('Photo adjusted');
+  },
+  async sugDone(el){
+    const x = S.suggestions.find(y => y.id === el.dataset.id); if (!x) return;
+    Object.assign(x, await store.update('suggestions', x.id, { status:'done', decided_by:S.user.id, decided_at:new Date().toISOString() }));
+    await logIt({ kind:'idea', pot_id:x.pot_id, plant_id:x.plant_id, note:x.title }, 'Marked as done');
+  },
+  async sugDismiss(el){
+    const x = S.suggestions.find(y => y.id === el.dataset.id); if (!x) return;
+    Object.assign(x, await store.update('suggestions', x.id, { status:'dismissed', decided_by:S.user.id, decided_at:new Date().toISOString() }));
+    render(); toast('Noted: not for you');
+  },
+  async sugReopen(el){
+    const x = S.suggestions.find(y => y.id === el.dataset.id); if (!x) return;
+    Object.assign(x, await store.update('suggestions', x.id, { status:'open', decided_by:null, decided_at:null }));
+    render(); toast('Back on the list');
+  },
+  async signOut(){ await store.signOut(); S.user = null; S.loaded = false; S.stack = []; render(); },
+  async starter(el){
+    if (S.busy) return; S.busy = true; el.disabled = true;
+    try {
+      if (await store.countPots() > 0){ toast('Your pots are already set up'); await load(); return; }
+      for (const set of starterSet()){
+        const [pot] = await store.insert('pots', set.pot);
+        await store.insert('plants', set.plants.map((p, i) => Object.assign({}, p, { pot_id:pot.id, sort:i })));
+        if (set.tasks.length) await store.insert('tasks', set.tasks.map(t => taskRow(t, pot.id)));
+      }
+      await load(); toast('Your balcony is set up');
+    } catch (e) { console.error(e); toast(errMsg(e)); el.disabled = false; }
+    finally { S.busy = false; }
+  },
+  ask(el){ askSheet(el && el.dataset ? el.dataset.pot : '', el && el.dataset ? el.dataset.plant : ''); },
+  import(){ importSheet(); },
+  async backup(){
+    const data = { app:'Our Plants', exported_at:new Date().toISOString(), profiles:Object.values(S.profiles), pots:S.pots, plants:S.plants, tasks:S.tasks, suggestions:S.suggestions, logs:S.logs };
+    const name = 'our-plants-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+    const file = new File([JSON.stringify(data, null, 2)], name, { type:'application/json' });
+    try {
+      if (navigator.canShare && navigator.canShare({ files:[file] })){ await navigator.share({ files:[file], title:name }); return; }
+    } catch (e) { if (e && e.name === 'AbortError') return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    toast('Backup saved');
+  },
+  copyPrompt(){ copyText($('#promptText').textContent).then(ok => toast(ok ? 'Copied. Paste it into Claude with your photo.' : 'Select the text and copy it')); },
+  buildPrompt(){
+    const f = $('#askForm'); const fd = new FormData(f);
+    const txt = buildPrompt(fd.get('subject'), fd.get('purpose'), (fd.get('extra') || '').trim());
+    $('#promptText').textContent = txt; $('#promptBox').hidden = false;
+  },
+  importPreview(){
+    const raw = $('#importText').value; const out = $('#importOut');
+    try { const plan = planImport(raw); S.importPlan = plan; out.innerHTML = `<p style="margin-top:12px;font-weight:600">This will:</p><ul class="ops">${plan.ops.map(o => `<li>${esc(o.label)}</li>`).join('')}</ul>
+        <div class="sheet-acts"><button class="btn" data-act="closeSheet">Cancel</button><button class="btn primary" data-act="importApply">${ic('check')}Apply</button></div>`; }
+    catch (e) { S.importPlan = null; out.innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+  },
+  async importApply(el){
+    if (!S.importPlan || S.busy) return; S.busy = true; el.disabled = true;
+    try { await applyImport(S.importPlan); S.importPlan = null; closeSheet(); await load(); toast('Saved from Claude'); }
+    catch (e) { console.error(e); toast(errMsg(e)); el.disabled = false; }
+    finally { S.busy = false; }
+  }
+};
+
+async function copyText(t){
+  try { await navigator.clipboard.writeText(t); return true; } catch (e) {
+    const ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select();
+    let ok = false; try { ok = document.execCommand('copy'); } catch (_) {} ta.remove(); return ok;
+  }
+}
+
+/* ---------- forms ---------- */
+const F = {
+  async signIn(fd, form){
+    const err = $('#authErr'); err.textContent = '';
+    const btn = form.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'Signing in…';
+    try { S.user = await store.signIn(fd.get('email').trim(), fd.get('password')); await load(); }
+    catch (e) { err.textContent = /invalid/i.test(e.message || '') ? 'That email and password don’t match.' : errMsg(e); btn.disabled = false; btn.textContent = 'Sign in'; }
+  },
+  async name(fd){
+    const n = (fd.get('name') || '').trim().slice(0, 40); if (!n) return;
+    const row = await store.upsertProfile({ id:S.user.id, display_name:n });
+    S.profiles[S.user.id] = row; closeSheet(true); render(); toast('Thanks, ' + n);
+  },
+  async note(fd){ closeSheet(); await logIt({ kind:'note', pot_id:fd.get('pot') || null, note:fd.get('note').trim().slice(0, 2000) }, 'Note saved'); },
+  async harvest(fd){
+    const pl = plantById(fd.get('plant')); const q = Number(fd.get('qty'));
+    if (!(q > 0)) throw new Error('Enter an amount above zero.');
+    closeSheet(); await logIt({ kind:'harvest', plant_id:pl.id, pot_id:pl.pot_id, qty:q, unit:fd.get('unit'), note:(fd.get('note') || '').trim().slice(0, 500) }, 'Harvest logged');
+  },
+  async photoFor(fd){
+    const plantId = fd.get('plant'); const pl = plantId ? plantById(plantId) : null;
+    closeSheet(); pickPhoto(pl ? pl.pot_id : fd.get('pot'), plantId || null);
+  },
+  async pot(fd, form){
+    const outdoor = fd.get('loc') === 'out';
+    const row = {
+      name:fd.get('name').trim().slice(0, 80), outdoor,
+      area:outdoor ? 'Balcony' : ((fd.get('area') || '').trim().slice(0, 60) || 'Indoors'),
+      spot:(fd.get('spot') || '').trim().slice(0, 80), size_note:(fd.get('size_note') || '').trim().slice(0, 80),
+      gets_rain:outdoor && fd.has('gets_rain'), has_saucer:fd.has('has_saucer'),
+      water_summer:clampInt(fd.get('water_summer'), 1, 60), water_shoulder:clampInt(fd.get('water_shoulder'), 1, 60), water_winter:clampInt(fd.get('water_winter'), 1, 60),
+      care_note:(fd.get('care_note') || '').trim().slice(0, 1500)
+    };
+    if (!row.name) throw new Error('Give the pot a name.');
+    const id = form.dataset.id;
+    if (id) Object.assign(potById(id), await store.update('pots', id, row));
+    else { const [p] = await store.insert('pots', Object.assign(row, { sort:pots().length + 1 })); S.pots.push(p); S.stack.push({ type:'pot', id:p.id }); }
+    closeSheet(); render(); toast('Pot saved');
+  },
+  async plant(fd, form){
+    const care = {}; CARE_KEYS.forEach(([k]) => { const v = (fd.get('care_' + k) || '').trim(); if (v) care[k] = v.slice(0, 1500); });
+    const row = {
+      pot_id:fd.get('pot_id'), common_name:fd.get('common_name').trim().slice(0, 80), variety:(fd.get('variety') || '').trim().slice(0, 80), species:(fd.get('species') || '').trim().slice(0, 120),
+      id_status:fd.get('id_status'), id_note:(fd.get('id_note') || '').trim().slice(0, 600), dog_safety:fd.get('dog_safety'), dog_note:(fd.get('dog_note') || '').trim().slice(0, 600),
+      planted_on:fd.get('planted_on') || null, care
+    };
+    if (!row.common_name) throw new Error('Give the plant a name.');
+    const id = form.dataset.id;
+    if (id) Object.assign(plantById(id), await store.update('plants', id, row));
+    else { const [p] = await store.insert('plants', row); S.plants.push(p); }
+    closeSheet(); render(); toast('Plant saved');
+  },
+  async task(fd, form){
+    const months = fd.getAll('m').map(Number);
+    if (!months.length) throw new Error('Pick at least one month.');
+    const row = { title:fd.get('title').trim().slice(0, 100), pot_id:fd.get('pot_id'), kind:fd.get('kind'), every_days:clampInt(fd.get('every_days'), 1, 365), months, detail:(fd.get('detail') || '').trim().slice(0, 1500), active:fd.has('active') };
+    if (!row.title) throw new Error('Say what the job is.');
+    const id = form.dataset.id;
+    if (id) Object.assign(S.tasks.find(t => t.id === id), await store.update('tasks', id, row));
+    else { const [t] = await store.insert('tasks', row); S.tasks.push(t); }
+    closeSheet(); render(); toast('Job saved');
+  }
+};
+const clampInt = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.round(Number(v) || lo)));
+
+let ADJ = null;
+function adjustSheet(t, id){
+  const row = t === 'pot' ? potById(id) : plantById(id);
+  if (!row || !row.cover_photo) return;
+  const a = parsePos(row.cover_pos);
+  ADJ = { t, id, u:a ? a[5] : 50, v:a ? a[6] : 50, z:a ? a[4] : 1, w:0, h:0 };
+  const src = urlCache[row.cover_photo] ? ` src="${esc(urlCache[row.cover_photo])}"` : '';
+  openSheet(`<h3>Adjust photo</h3><p class="muted small">Tap the plant to centre the photo on it, then zoom in if you like.</p>
+    <div class="adj-wrap"><div class="adj-box"><img id="adjImg" data-photo="${esc(row.cover_photo)}"${src} alt="Full photo"><span id="adjDot" class="adj-dot"></span></div></div>
+    <label class="f">Zoom<input id="adjZoom" type="range" min="1" max="3" step="0.05" value="${ADJ.z}"></label>
+    <div class="row" style="margin-top:12px;align-items:flex-end"><div class="adj-prev"><img id="adjPrev" data-photo="${esc(row.cover_photo)}"${src} alt="Preview"></div><div class="adj-thumb"><img id="adjPrev2" data-photo="${esc(row.cover_photo)}"${src} alt=""></div><p class="small muted grow">How it will look</p></div>
+    <div class="sheet-acts"><button class="btn" data-act="adjReset">Reset</button><button class="btn primary" data-act="adjSave">${ic('check')}Save</button></div>`);
+  const im = $('#adjImg');
+  const ready = () => { if (!ADJ) return; ADJ.w = im.naturalWidth; ADJ.h = im.naturalHeight; adjDraw(); };
+  if (im.complete && im.naturalWidth) ready(); else im.addEventListener('load', ready, { once:true });
+  im.addEventListener('click', e => {
+    const r = im.getBoundingClientRect(); if (!ADJ || !r.width) return;
+    ADJ.u = Math.min(100, Math.max(0, (e.clientX - r.left) / r.width * 100));
+    ADJ.v = Math.min(100, Math.max(0, (e.clientY - r.top) / r.height * 100));
+    adjDraw();
+  });
+  $('#adjZoom').addEventListener('input', e => { if (!ADJ) return; ADJ.z = Number(e.target.value) || 1; adjDraw(); });
+  adjDraw();
+}
+function adjDraw(){
+  if (!ADJ) return;
+  const dot = $('#adjDot'); if (dot){ dot.style.left = ADJ.u + '%'; dot.style.top = ADJ.v + '%'; }
+  const css = posCss(computePos(ADJ.u, ADJ.v, ADJ.z, ADJ.w, ADJ.h));
+  ['#adjPrev', '#adjPrev2'].forEach(sel => { const e = $(sel); if (e) e.setAttribute('style', css); });
+}
+
+function nameSheet(locked){
+  const me = S.profiles[S.user.id];
+  openSheet(`<h3>${locked ? 'Welcome' : 'Your name'}</h3><p class="muted">${locked ? 'What should the app call you? It shows next to everything you log.' : 'Shown next to everything you log.'}</p>
+    <form data-form="name"><label class="f">Name<input name="name" required maxlength="40" value="${esc(me ? me.display_name : '')}" autocomplete="given-name"></label><p class="err" data-err></p>
+    <div class="sheet-acts">${locked ? '' : '<button type="button" class="btn" data-act="closeSheet">Cancel</button>'}<button class="btn primary" type="submit">Save</button></div></form>`, locked);
+}
+
+/* ---------- Ask Claude ---------- */
+function askSheet(potId, plantId){
+  const plant = plantId ? plantById(plantId) : null;
+  const sel = plant ? 'plant:' + plant.id : potId ? 'pot:' + potId : 'all';
+  const opt = (v, l) => `<option value="${esc(v)}"${sel === v ? ' selected' : ''}>${esc(l)}</option>`;
+  const opts = [opt('all', 'Everything')]
+    .concat(areaGroups().map(([a]) => opt('area:' + a, 'Everything in ' + a)))
+    .concat(pots().map(p => opt('pot:' + p.id, p.name + ' (' + areaOf(p) + ')')))
+    .concat(S.plants.filter(p => !p.archived && potById(p.pot_id) && !potById(p.pot_id).archived).map(p => opt('plant:' + p.id, plantLabel(p) + ' (' + potById(p.pot_id).name + ')')));
+  openSheet(`<h3>Ask Claude</h3><p class="muted small">Builds a message with everything the app knows. Copy it into a Claude chat and attach your photos.</p>
+    <form id="askForm" onsubmit="return false">
+      <label class="f">About<select name="subject">${opts.join('')}</select></label>
+      <label class="f">What do you need?<select name="purpose">
+        <option value="identify">Identify or check a plant from a photo</option>
+        <option value="problem">Something looks wrong</option>
+        <option value="review">Review our watering and care</option>
+        <option value="add">Add new plants</option></select></label>
+      <label class="f">Anything to add? (optional)<textarea name="extra" placeholder="Lower leaves going yellow since last week"></textarea></label>
+      <button type="button" class="btn primary block" style="margin-top:14px" data-act="buildPrompt">${ic('sparkles')}Build message</button>
+    </form>
+    <div id="promptBox" hidden><pre class="prompt" id="promptText"></pre>
+      <div class="sheet-acts"><button class="btn" data-act="copyPrompt">${ic('copy')}Copy</button><a class="btn primary" href="https://claude.ai/new" target="_blank" rel="noopener">${ic('external-link')}Open Claude</a></div>
+      <p class="small muted" style="margin-top:10px">When Claude replies with a plant card, copy it and use <b>More → Paste Claude’s plant card</b>.</p></div>`);
+}
+
+function describePot(p, withLogs){
+  const lines = [];
+  lines.push(`POT "${p.name}" (pot_id: ${p.id})`);
+  lines.push(`  Where: ${areaOf(p)}${spotOf(p) ? ', ' + spotOf(p) : ''} (${p.outdoor ? 'balcony, outdoors; rain reaches it: ' + (p.gets_rain ? 'yes' : 'no') : 'indoors'}); size: ${p.size_note || 'not recorded'}; saucer: ${p.has_saucer === true ? 'yes' : p.has_saucer === false ? 'no' : 'not recorded'}`);
+  lines.push(`  Watering schedule: ${every(Number(p.water_summer))} in summer, ${every(Number(p.water_shoulder))} in spring/autumn, ${every(Number(p.water_winter))} in winter; learned adjustment +${Number(p.adjust_days) || 0} days (from "still moist" checks)`);
+  if (p.care_note) lines.push(`  Pot note: ${p.care_note}`);
+  plantsIn(p.id).forEach(x => {
+    lines.push(`  PLANT "${plantLabel(x)}" (plant_id: ${x.id})`);
+    lines.push(`    Species: ${x.species || 'unknown'}; ID status: ${x.id_status}${x.id_note ? ' (' + x.id_note + ')' : ''}; pet safety: ${x.dog_safety}`);
+    CARE_KEYS.forEach(([k, , l]) => { if (x.care && x.care[k]) lines.push(`    ${l}: ${x.care[k]}`); });
+  });
+  const ts = tasksIn(p.id);
+  if (ts.length) lines.push('  Jobs: ' + ts.map(t => `${t.title} every ${t.every_days} days (${t.active ? 'active' : 'paused'})`).join('; '));
+  const sg = S.suggestions.filter(x => x.pot_id === p.id);
+  const so = sg.filter(x => x.status === 'open'), sd = sg.filter(x => x.status !== 'open');
+  if (so.length) lines.push('  Open suggestions: ' + so.map(x => x.title).join('; '));
+  if (sd.length) lines.push('  Suggestions already decided: ' + sd.map(x => x.title + ' (' + (x.status === 'done' ? 'done' : 'not for us') + ')').join('; '));
+  if (withLogs){
+    const recent = S.logs.filter(l => (l.pot_id === p.id || (l.kind === 'rain' && !l.pot_id && rainCounts(p))) && dayDiff(l.created_at, new Date()) <= 28);
+    if (recent.length) lines.push('  Last 4 weeks: ' + recent.slice(0, 40).map(l => `${isoDay(l.created_at)} ${l.kind}${l.note && l.kind !== 'photo' ? ' "' + l.note.slice(0, 80) + '"' : ''}`).join('; '));
+  }
+  return lines.join('\n');
+}
+
+const CARD_FORMAT = `{"plant_card":1,
+ "pot_id":"<existing pot_id>", "pot_name":"<or an existing pot's exact name>",
+ "new_pot":{"name":"","area":"Balcony, or a room such as Study","outdoor":false,"gets_rain":false,"spot":"","size_note":"","has_saucer":false,"water_summer":7,"water_shoulder":10,"water_winter":14,"care_note":""},
+ "pot_update":{"water_summer":7,"care_note":""},
+ "plants":[{"plant_id":"<existing plant_id to update, or leave out to add a new plant>","common_name":"","variety":"","species":"","id_status":"claude","id_note":"how confident you are and why","dog_safety":"safe|caution|toxic|unknown","dog_note":"","care":{"light":"","water":"","feed":"","prune":"","watch":"","harvest":""}}],
+ "tasks":[{"title":"","kind":"feed|prune|check|other","every_days":14,"months":[9,10,11,12,1,2,3],"detail":""}],
+ "suggestions":[{"title":"short optional improvement","detail":"why it helps and how","plant":"<plant common name, optional>"}]}`;
+
+function buildPrompt(subject, purpose, extra){
+  const d = new Date();
+  const when = `${WD[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()} (${seasonName().toLowerCase()})`;
+  let scope = [], focus = '';
+  if (subject === 'all') scope = pots();
+  else if (subject.startsWith('area:')) { const a = subject.slice(5); scope = pots().filter(p => areaOf(p) === a); focus = 'the plants in the ' + a; }
+  else if (subject.startsWith('pot:')) scope = [potById(subject.slice(4))].filter(Boolean);
+  else { const pl = plantById(subject.slice(6)); if (pl){ scope = [potById(pl.pot_id)].filter(Boolean); focus = 'the ' + plantLabel(pl) + ' (plant_id: ' + pl.id + ')'; } }
+  const ask = {
+    identify:`Please identify ${focus || 'the plant(s)'} in the attached photo(s). Tell me how confident you are, correct anything my app has wrong, and note anything the photos show about the spot (light, pot, drainage) that matters for care.`,
+    problem:`Something looks wrong with ${focus || 'this pot'}. Please look at the attached photo(s), tell me the most likely causes, how to tell them apart, and what to do now.`,
+    review:`Please review how we're looking after ${focus || (scope.length > 1 ? 'these plants' : 'this pot')}: the watering schedule, feeding and jobs, given the season and what we've logged recently. Suggest any changes.`,
+    add:`I want to add new plants. Please identify them from the attached photos and set up their care. Tell me which room or pot each one is in if the photos show it, otherwise ask.`
+  }[purpose];
+  return [
+    `I look after plants in ${CFG.place}. ${CFG.household} Today is ${when}.`,
+    '',
+    ask,
+    extra ? 'More detail: ' + extra : null,
+    '',
+    'What the app currently has:',
+    scope.length ? scope.map(p => describePot(p, purpose !== 'identify')).join('\n\n') : '(no pots yet)',
+    '',
+    'Keep your advice practical and specific to Brisbane and to where each plant lives.',
+    'If anything in the app should change, end your reply with one JSON code block: a single card, or an array of cards, in exactly this format, so I can paste it into the app. Use pot_id (or pot_name) for an existing pot, or new_pot for a new one. Include only fields that should change. Put optional improvements we might or might not do (repotting, moving it, propagating) in suggestions, not in care notes, and don\'t repeat suggestions already listed above:',
+    '```json', CARD_FORMAT, '```'
+  ].filter(x => x !== null).join('\n').replace(/\n{3,}/g, '\n\n');
+}
+
+/* ---------- Import a plant card ---------- */
+function importSheet(){
+  openSheet(`<h3>Paste Claude’s plant card</h3><p class="muted small">Copy Claude’s whole reply, or just the JSON block, and paste it here.</p>
+    <label class="f">Claude’s reply<textarea id="importText" rows="7" placeholder='{"plant_card":1, …}'></textarea></label>
+    <button class="btn primary block" style="margin-top:12px" data-act="importPreview">Check it</button>
+    <div id="importOut"></div>`);
+}
+function extractCards(text){
+  const blocks = [...String(text).matchAll(/```(?:json)?\s*([\s\S]*?)```/gi)].map(m => m[1]);
+  const cands = blocks.length ? blocks : [text];
+  const out = [];
+  for (const c of cands){
+    const a = c.indexOf('{'), a2 = c.indexOf('['), b = Math.max(c.lastIndexOf('}'), c.lastIndexOf(']'));
+    const start = a2 >= 0 && (a2 < a || a < 0) ? a2 : a;
+    if (start < 0 || b < start) continue;
+    let j; try { j = JSON.parse(c.slice(start, b + 1)); } catch (e) { continue; }
+    (Array.isArray(j) ? j : [j]).forEach(x => { if (x && x.plant_card) out.push(x); });
+  }
+  if (!out.length) throw new Error('I couldn’t find a plant card in that text. Paste the JSON block from Claude’s reply.');
+  return out;
+}
+const sStr = (v, max = 600) => typeof v === 'string' ? v.trim().slice(0, max) : undefined;
+const sNum = (v, lo, hi) => { const n = Number(v); return v !== null && v !== '' && Number.isFinite(n) ? Math.min(hi, Math.max(lo, Math.round(n))) : undefined; };
+const sBool = v => typeof v === 'boolean' ? v : undefined;
+const sPick = (v, set) => set.includes(v) ? v : undefined;
+function clean(o){ Object.keys(o).forEach(k => { if (o[k] === undefined) delete o[k]; }); return o; }
+function cleanPot(o){
+  if (!o || typeof o !== 'object') return {};
+  return clean({ name:sStr(o.name, 80), area:sStr(o.area, 60), spot:sStr(o.spot, 80), outdoor:sBool(o.outdoor), gets_rain:sBool(o.gets_rain), size_note:sStr(o.size_note, 80), has_saucer:sBool(o.has_saucer),
+    water_summer:sNum(o.water_summer, 1, 60), water_shoulder:sNum(o.water_shoulder, 1, 60), water_winter:sNum(o.water_winter, 1, 60), care_note:sStr(o.care_note, 1500) });
+}
+function cleanPlant(o){
+  const care = {};
+  if (o.care && typeof o.care === 'object') CARE_KEYS.forEach(([k]) => { const v = sStr(o.care[k], 1500); if (v) care[k] = v; });
+  return clean({ common_name:sStr(o.common_name, 80), variety:sStr(o.variety, 80), species:sStr(o.species, 120), id_status:sPick(o.id_status, Object.keys(IDS)), id_note:sStr(o.id_note, 600),
+    dog_safety:sPick(o.dog_safety, Object.keys(DOG)), dog_note:sStr(o.dog_note, 600), care:Object.keys(care).length ? care : undefined });
+}
+function normaliseNewPot(row){
+  if (row.outdoor === undefined) row.outdoor = /balcony/i.test(row.area || row.spot || '');
+  if (!row.area) row.area = row.outdoor ? 'Balcony' : ((row.spot || '').trim() || 'Indoors');
+  if (row.spot){
+    if (row.spot.toLowerCase() === row.area.toLowerCase()) row.spot = '';
+    else if (row.outdoor) row.spot = row.spot.replace(/^balcony,?\s*/i, '');
+  }
+  if (!row.outdoor) row.gets_rain = false;
+  return row;
+}
+const lc = v => String(v || '').trim().toLowerCase();
+function planImport(text){
+  const cards = extractCards(text);
+  const ops = [];
+  cards.forEach(card => {
+    let potRef = null;
+    if (card.pot_id && potById(card.pot_id)) potRef = { id:card.pot_id };
+    if (!potRef && card.pot_name){
+      const hit = pots().find(p => lc(p.name) === lc(card.pot_name));
+      if (hit) potRef = { id:hit.id };
+      else if (!card.new_pot){ ops.push({ type:'skip', label:'Skipped: there’s no pot called “' + card.pot_name + '” in the app' }); return; }
+    }
+    if (card.new_pot && !potRef){
+      const row = normaliseNewPot(cleanPot(card.new_pot));
+      if (!row.name) throw new Error('The new pot in that card has no name.');
+      const same = pots().find(p => lc(p.name) === lc(row.name));
+      if (same) potRef = { id:same.id };
+      else { potRef = { tmp:uid() }; ops.push({ type:'potNew', ref:potRef, row, label:'Add a new pot: ' + row.name + ' (' + row.area + ')' }); }
+    }
+    if (card.pot_update && potRef && potRef.id){
+      const row = cleanPot(card.pot_update);
+      if (row.area && row.outdoor === undefined) row.outdoor = lc(row.area) === 'balcony';
+      if (Object.keys(row).length) ops.push({ type:'potUpdate', id:potRef.id, row, label:'Update ' + potById(potRef.id).name + ': ' + Object.keys(row).map(k => k.replace(/_/g, ' ')).join(', ') });
+    }
+    (Array.isArray(card.plants) ? card.plants : []).forEach(pc => {
+      const row = cleanPlant(pc || {});
+      const existing = pc && (pc.plant_id || pc.id) ? plantById(pc.plant_id || pc.id) : null;
+      if (existing){
+        if (row.care) row.care = Object.assign({}, existing.care || {}, row.care);
+        if (Object.keys(row).length) ops.push({ type:'plantUpdate', id:existing.id, row, label:'Update ' + plantLabel(existing) + ': ' + Object.keys(row).map(k => k.replace(/_/g, ' ')).join(', ') });
+      } else {
+        if (!row.common_name) throw new Error('A new plant in that card has no name.');
+        if (!potRef) throw new Error('That card adds “' + row.common_name + '” but doesn’t say which pot. Ask Claude to include pot_id, pot_name or new_pot.');
+        ops.push({ type:'plantNew', pot:potRef, row:Object.assign({ id_status:'claude' }, row), label:'Add ' + row.common_name + (row.variety ? ' ‘' + row.variety + '’' : '') + (potRef.id ? ' to ' + potById(potRef.id).name : ' to the new pot') });
+      }
+    });
+    (Array.isArray(card.tasks) ? card.tasks : []).forEach(tc => {
+      if (!potRef) throw new Error('That card has jobs but no pot. Ask Claude to include pot_id or pot_name.');
+      const title = sStr(tc && tc.title, 100), days = sNum(tc && tc.every_days, 1, 365);
+      if (!title || !days) return;
+      const months = Array.isArray(tc.months) ? [...new Set(tc.months.map(Number).filter(m => m >= 1 && m <= 12))] : [];
+      const row = { title, kind:sPick(tc.kind, ['feed','prune','check','other']) || 'other', every_days:days, months:months.length ? months : [1,2,3,4,5,6,7,8,9,10,11,12], detail:sStr(tc.detail, 1500) || '' };
+      const same = potRef.id ? tasksIn(potRef.id).find(t => lc(t.title) === lc(title)) : null;
+      if (same) ops.push({ type:'taskUpdate', id:same.id, row, label:'Update job: ' + title + ' (' + every(days) + ')' });
+      else ops.push({ type:'taskNew', pot:potRef, row, label:'Add job: ' + title + ' (' + every(days) + ')' });
+    });
+    (Array.isArray(card.suggestions) ? card.suggestions : []).forEach(sc => {
+      if (!potRef) throw new Error('That card has suggestions but no pot. Ask Claude to include pot_id or pot_name.');
+      const title = sStr(sc && sc.title, 160); if (!title) return;
+      if (potRef.id && S.suggestions.some(x => x.pot_id === potRef.id && lc(x.title) === lc(title))) return;
+      let plantId = null, plantName = '';
+      if (sc.plant_id && plantById(sc.plant_id)) plantId = sc.plant_id;
+      else if (sc.plant) plantName = String(sc.plant);
+      ops.push({ type:'sugNew', pot:potRef, plantId, plantName, row:{ title, detail:sStr(sc.detail, 1000) || '' }, label:'Add suggestion: ' + title });
+    });
+  });
+  if (!ops.some(o => o.type !== 'skip')) throw new Error(ops.length ? ops.map(o => o.label).join('. ') + '.' : 'That card doesn’t change anything, or everything in it is already in the app.');
+  return { ops };
+}
+async function applyImport(plan){
+  const made = {}, madePlants = {};
+  const potId = ref => ref.id || made[ref.tmp];
+  const findPlant = (pid, name) => {
+    const n = lc(name);
+    const pool = (madePlants[pid] || []).concat(plantsIn(pid));
+    const hit = pool.find(x => lc(x.common_name) === n || lc(plantLabel(x)) === n || lc(x.common_name + ' ' + (x.variety || '')) === n)
+      || pool.find(x => n && (lc(x.common_name).includes(n) || n.includes(lc(x.common_name))));
+    return hit ? hit.id : null;
+  };
+  for (const o of plan.ops){
+    if (o.type === 'potNew'){ const [p] = await store.insert('pots', Object.assign({ sort:pots().length + 1 }, o.row)); made[o.ref.tmp] = p.id; }
+    else if (o.type === 'potUpdate') await store.update('pots', o.id, o.row);
+    else if (o.type === 'plantUpdate') await store.update('plants', o.id, o.row);
+    else if (o.type === 'plantNew'){ const pid = potId(o.pot); const [pl] = await store.insert('plants', Object.assign({ pot_id:pid }, o.row)); (madePlants[pid] = madePlants[pid] || []).push(pl); }
+    else if (o.type === 'taskUpdate') await store.update('tasks', o.id, o.row);
+    else if (o.type === 'taskNew') await store.insert('tasks', taskRow(Object.assign({ first_in:o.row.kind === 'check' ? 1 : Math.min(3, o.row.every_days) }, o.row), potId(o.pot)));
+    else if (o.type === 'sugNew'){ const pid = potId(o.pot); await store.insert('suggestions', Object.assign({ pot_id:pid, plant_id:o.plantId || (o.plantName ? findPlant(pid, o.plantName) : null) }, o.row)); }
+  }
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click', async e => {
+  const el = e.target.closest('[data-act]');
+  if (!el) return;
+  const fn = A[el.dataset.act];
+  if (!fn) return;
+  e.preventDefault();
+  try { await fn(el); } catch (err) { console.error(err); toast(errMsg(err)); }
+});
+document.addEventListener('submit', async e => {
+  const form = e.target.closest('form[data-form]');
+  if (!form) return;
+  e.preventDefault();
+  const fn = F[form.dataset.form]; if (!fn) return;
+  const errEl = form.querySelector('[data-err]'); if (errEl) errEl.textContent = '';
+  const btn = form.querySelector('button[type=submit]'); if (btn) btn.disabled = true;
+  try { await fn(new FormData(form), form); }
+  catch (err) { console.error(err); if (errEl) errEl.textContent = err.message && !/fetch/i.test(err.message) ? err.message : errMsg(err); else toast(errMsg(err)); }
+  finally { if (btn && document.body.contains(btn)) btn.disabled = false; }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
+document.addEventListener('change', e => {
+  if (e.target.name === 'loc' && e.target.form){ const out = e.target.value === 'out'; e.target.form.classList.toggle('is-out', out); e.target.form.classList.toggle('is-in', !out); }
+});
+
+/* ---------- loading and sync ---------- */
+let loadTimer, reloadTimer, subscribed = false;
+async function load(){
+  S.loadError = null;
+  if (!S.loaded) render();
+  clearTimeout(loadTimer);
+  const slow = new Promise((_, rej) => { loadTimer = setTimeout(() => rej(new Error('It’s taking too long to reach your garden. Check your connection.')), 15000); });
+  try {
+    const d = await Promise.race([store.loadAll(), slow]);
+    clearTimeout(loadTimer);
+    S.profiles = {}; d.profiles.forEach(p => { S.profiles[p.id] = p; });
+    S.pots = d.pots; S.plants = d.plants; S.tasks = d.tasks; S.logs = d.logs; S.suggestions = d.suggestions || []; S.needsUpdate = !!d.needsUpdate;
+    S.loaded = true;
+    if (S.stack.length){ const v = S.stack[S.stack.length - 1]; if ((v.type === 'pot' && !potById(v.id)) || (v.type === 'plant' && !plantById(v.id))) S.stack = []; }
+    render();
+    if (!subscribed){ subscribed = true; store.subscribe(() => { clearTimeout(reloadTimer); reloadTimer = setTimeout(quietReload, 500); }); }
+    if (!S.profiles[S.user.id] || !S.profiles[S.user.id].display_name) nameSheet(true);
+  } catch (e) {
+    clearTimeout(loadTimer); console.error(e);
+    if (!S.loaded){ S.loadError = e.message && !/fetch/i.test(e.message) ? e.message : 'No connection. Check you’re online and try again.'; render(); }
+  }
+}
+async function quietReload(){
+  if (!S.user || !S.loaded) return;
+  const sheetOpen = !$('#sheet-wrap').hidden;
+  try {
+    const d = await store.loadAll();
+    S.profiles = {}; d.profiles.forEach(p => { S.profiles[p.id] = p; });
+    S.pots = d.pots; S.plants = d.plants; S.tasks = d.tasks; S.logs = d.logs; S.suggestions = d.suggestions || []; S.needsUpdate = !!d.needsUpdate;
+    if (!sheetOpen) render(); else pendingRender = true;
+  } catch (e) { console.warn('sync', e); }
+}
+let pendingRender = false;
+new MutationObserver(() => { if ($('#sheet-wrap').hidden && pendingRender){ pendingRender = false; render(); } }).observe($('#sheet-wrap'), { attributes:true, attributeFilter:['hidden'] });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') quietReload(); });
+let lastDay = new Date().toDateString();
+setInterval(() => { const d = new Date().toDateString(); if (d !== lastDay){ lastDay = d; if ($('#sheet-wrap').hidden) render(); } }, 60000);
+
+(async function start(){
+  try { store = DEMO ? demoStore() : liveStore(); }
+  catch (e) { $('#app').innerHTML = `<div class="auth"><h2>Couldn’t start</h2><p class="muted" style="margin-top:8px">The app’s database library didn’t load. Check your connection and reload.</p></div>`; return; }
+  store.onAuth(u => { if (!u && S.user && store.mode === 'live'){ S.user = null; S.loaded = false; render(); } });
+  S.user = await store.user();
+  if (S.user) load(); else render();
+})();
+</script>
+</body>
+</html>
