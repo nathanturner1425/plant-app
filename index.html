@@ -238,6 +238,23 @@ pre.prompt{white-space:pre-wrap;font:13px/1.45 ui-monospace,SFMono-Regular,Menlo
 .seg input:checked+span{background:var(--green);border-color:var(--green);color:var(--on-green)}
 form.is-out [data-in],form.is-in [data-out]{display:none}
 .flabel{margin-top:14px;font-size:13px;font-weight:700;color:var(--muted)}
+.wx{background:var(--card);border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow);margin-top:18px;overflow:hidden}
+.wx-now{display:flex;align-items:center;gap:12px;padding:12px 16px}
+.wx-ic{width:44px;height:44px;border-radius:50%;background:var(--amber-bg);color:var(--brass-ink);display:grid;place-items:center;font-size:24px;flex:none}
+.wx-ic.wet{background:var(--sky);color:var(--sky-ink)}
+.wx-t{display:flex;align-items:baseline;gap:8px}
+.wx-t b{font-family:var(--serif);font-weight:700;font-size:30px;line-height:1;font-variant-numeric:lining-nums}
+.wx-t span{font-weight:700;font-size:14.5px}
+.wx .s{font-size:12.5px;color:var(--muted);margin-top:2px}
+.wx-place{align-self:flex-start;font-size:11.5px;font-weight:700;color:var(--muted)}
+.wx-days{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line2)}
+.wx-d{display:flex;flex-direction:column;align-items:center;gap:1px;padding:8px 4px 10px}
+.wx-d + .wx-d{border-left:1px solid var(--line2)}
+.wx-d i{font-size:20px;color:var(--brass-ink)}
+.wx-d b{font-family:var(--serif);font-size:19px;font-variant-numeric:lining-nums;line-height:1.15}
+.wx-d .s{margin:0;font-size:11.5px}
+.wxrain{display:flex;flex-direction:column;gap:12px;margin-top:12px;padding:14px 16px;border-radius:var(--r);background:var(--sky);color:var(--sky-ink);font-size:14px;line-height:1.45}
+.wxrain .btn:not(.primary){background:#F2F7F9;border-color:#B7CDD5;color:var(--sky-ink)}
 .notice{background:var(--amber-bg);color:var(--amber-ink);border-radius:var(--r);padding:12px 14px;font-size:14.5px;margin-top:12px}
 </style>
 </head>
@@ -258,7 +275,8 @@ const CFG = {
   url: 'https://smqikjjdygdvnhlequpp.supabase.co',
   key: 'sb_publishable_SCT2UpP-KdKPGRHz6t-JXQ_nwP654ak',
   place: 'an apartment in Chermside, Brisbane, Queensland (subtropical), with indoor plants and a north-west-facing balcony',
-  household: 'My wife and I share a plant-care app and both do the watering.'
+  household: 'My wife and I share a plant-care app and both do the watering.',
+  lat: -27.3857, lon: 153.0306   // Chermside, for the live weather
 };
 const DEMO = new URLSearchParams(location.search).has('demo');
 
@@ -405,6 +423,125 @@ const TIPS = {
   Spring:'Growth kicks off again. Restart regular feeding and keep an eye out for pests as it warms up.'
 };
 function seasonTip(){ const s = season(); return TIPS[s] || TIPS[seasonName()]; }
+
+/* ---------- live weather for Chermside (Open-Meteo: free, no account or key) ---------- */
+const WX_URL = 'https://api.open-meteo.com/v1/forecast?latitude=' + CFG.lat + '&longitude=' + CFG.lon +
+  '&current=temperature_2m,weather_code,is_day&hourly=precipitation' +
+  '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,uv_index_max' +
+  '&past_days=1&forecast_days=4&timezone=Australia%2FBrisbane';
+const RAIN_MIN_MM = 5;     // less than this barely wets a pot
+const HOT_DAY = 33;
+let WX = (() => { try { return JSON.parse(localStorage.getItem('wx') || 'null'); } catch (e) { return null; } })();
+let wxBusy = false;
+async function loadWeather(force){
+  if (wxBusy || (!force && WX && Date.now() - WX.at < 30 * 60 * 1000)) return;
+  wxBusy = true;
+  const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+  const t = setTimeout(() => ctl && ctl.abort(), 10000);
+  try {
+    const r = await fetch(WX_URL, ctl ? { signal:ctl.signal } : {});
+    if (!r.ok) throw new Error('weather ' + r.status);
+    const d = await r.json();
+    if (!d || !d.daily || !d.daily.time) throw new Error('weather: unexpected reply');
+    WX = { at:Date.now(), d };
+    try { localStorage.setItem('wx', JSON.stringify(WX)); } catch (e) {}
+    if (S.loaded){ if ($('#sheet-wrap').hidden) render(); else pendingRender = true; }
+  } catch (e) { console.warn('weather', e); }
+  finally { clearTimeout(t); wxBusy = false; }
+}
+setInterval(() => { if (document.visibilityState === 'visible') loadWeather(); }, 10 * 60 * 1000);
+
+const wxTime = (t, off) => Date.parse(t + ':00Z') - (off || 0) * 1000;   // Open-Meteo gives local times without an offset
+function wxNow(){
+  if (!WX || !WX.d || Date.now() - WX.at > 6 * 3600 * 1000) return null;   // older than 6 hours: don't trust it
+  const d = WX.d, di = d.daily.time.indexOf(isoDay(new Date()));
+  if (di < 0) return null;
+  const day = (k, i = di) => d.daily[k] && d.daily[k][i] != null ? Number(d.daily[k][i]) : null;
+  const now = Date.now(), off = d.utc_offset_seconds;
+  let rain24 = 0, lastRainAt = null;
+  const ht = (d.hourly && d.hourly.time) || [], hp = (d.hourly && d.hourly.precipitation) || [];
+  ht.forEach((t, k) => {
+    const ts = wxTime(t, off), mm = Number(hp[k]) || 0;   // each value is the rain in the hour before ts
+    if (ts <= now && ts > now - 24 * 3600 * 1000){ rain24 += mm; if (mm >= 0.3) lastRainAt = ts; }
+  });
+  const next = [];
+  for (let i = di + 1; i < d.daily.time.length && next.length < 3; i++){
+    next.push({ date:d.daily.time[i], code:day('weather_code', i), max:day('temperature_2m_max', i), min:day('temperature_2m_min', i), prob:day('precipitation_probability_max', i), sum:day('precipitation_sum', i) });
+  }
+  const c = d.current || {};
+  return {
+    temp:c.temperature_2m != null ? Number(c.temperature_2m) : null, code:c.weather_code != null ? Number(c.weather_code) : day('weather_code'), isDay:c.is_day !== 0,
+    max:day('temperature_2m_max'), min:day('temperature_2m_min'), prob:day('precipitation_probability_max'), sum:day('precipitation_sum'), uv:day('uv_index_max'),
+    rain24:Math.round(rain24 * 10) / 10, lastRainAt, next, at:WX.at
+  };
+}
+function wxLabel(code, isDay = true){
+  const c = Number(code);
+  if (c === 0) return isDay ? ['Sunny', 'sun'] : ['Clear', 'moon'];
+  if (c === 1) return isDay ? ['Mostly sunny', 'sun'] : ['Mostly clear', 'moon'];
+  if (c === 2) return ['Partly cloudy', 'cloud'];
+  if (c === 3) return ['Cloudy', 'cloud'];
+  if (c === 45 || c === 48) return ['Foggy', 'mist'];
+  if (c >= 51 && c <= 57) return ['Drizzle', 'cloud-rain'];
+  if (c === 61) return ['Light rain', 'cloud-rain'];
+  if (c === 63) return ['Rain', 'cloud-rain'];
+  if (c >= 65 && c <= 67) return ['Heavy rain', 'cloud-rain'];
+  if (c >= 71 && c <= 77) return ['Snow', 'cloud-snow'];
+  if (c === 80) return ['Showers', 'cloud-rain'];
+  if (c === 81 || c === 82) return ['Heavy showers', 'cloud-rain'];
+  if (c === 85 || c === 86) return ['Snow showers', 'cloud-snow'];
+  if (c >= 95) return ['Storms', 'cloud-storm'];
+  return ['', 'cloud'];
+}
+const deg = n => n == null ? '–' : Math.round(n) + '°';
+function wxCard(w){
+  if (!w) return '';
+  const [label, icon] = wxLabel(w.code, w.isDay);
+  const bits = [w.max != null ? 'High ' + deg(w.max) : '', w.min != null ? 'low ' + deg(w.min) : '', w.prob != null ? w.prob + '% chance of rain' : '', w.uv != null && w.uv >= 8 ? 'UV ' + Math.round(w.uv) : ''].filter(Boolean);
+  return `<section class="wx" aria-label="Weather in Chermside">
+    <div class="wx-now"><span class="wx-ic${/rain|storm|mist|snow/.test(icon) ? ' wet' : ''}">${ic(icon)}</span>
+      <div class="grow"><div class="wx-t"><b>${deg(w.temp)}</b><span>${esc(label)}</span></div><div class="s">${esc(bits.join(' · '))}</div></div>
+      <span class="wx-place">Chermside</span></div>
+    ${w.next.length ? `<div class="wx-days">${w.next.map(n => { const [l, i] = wxLabel(n.code); const d = new Date(n.date + 'T12:00:00');
+      return `<div class="wx-d"><span class="sc">${WD[d.getDay()]}</span>${ic(i, ` title="${esc(l)}"`)}<b>${deg(n.max)}</b><span class="s">${n.prob != null ? n.prob + '% rain' : deg(n.min)}</span></div>`; }).join('')}</div>` : ''}
+  </section>`;
+}
+// Weather-aware advice for the summary card; falls back to the season tip
+function wxTip(w){
+  if (!w) return '';
+  const balcony = pots().some(p => p.outdoor);
+  if (w.max != null && w.max >= HOT_DAY) return balcony
+    ? `Heading for ${deg(w.max)} today. Water the balcony early, and check the veg pots again late in the afternoon.`
+    : `Heading for ${deg(w.max)} today. Plants near sunny windows may dry out faster than usual.`;
+  if (w.prob != null && w.prob >= 70 && w.sum != null && w.sum >= RAIN_MIN_MM && pots().some(rainCounts))
+    return `Rain is likely today (${w.prob}%, about ${Math.round(w.sum)} mm). Balcony pots that get rain can probably wait, so log it with “It rained” if it comes.`;
+  if (w.next[0] && w.next[0].max != null && w.next[0].max >= HOT_DAY && balcony)
+    return `Tomorrow looks hot (${deg(w.next[0].max)}). Give the balcony pots a good drink this evening or first thing.`;
+  return '';
+}
+// Offer to count measured rain as watering, so nobody has to remember to tap "It rained"
+function wxRainPrompt(w, exposed){
+  if (!w || !exposed.length || w.rain24 < RAIN_MIN_MM || !w.lastRainAt) return '';
+  const now = Date.now();
+  if (S.logs.some(l => l.kind === 'rain' && now - new Date(l.created_at).getTime() < 24 * 3600 * 1000)) return '';
+  let no = ''; try { no = localStorage.getItem('wxRainNo') || ''; } catch (e) {}
+  if (no === String(w.lastRainAt)) return '';
+  return `<div class="wxrain">
+    <div class="row" style="align-items:flex-start">${ic('cloud-rain', ' style="font-size:22px;margin-top:1px"')}
+      <div class="grow"><b>About ${Math.round(w.rain24)} mm of rain</b> fell around Chermside in the last 24 hours. Count it as watering for the ${plural(exposed.length, 'balcony pot')} rain reaches?</div></div>
+    <div class="acts eq"><button class="btn primary sm" data-act="wxRainYes" data-t="${w.lastRainAt}" data-mm="${Math.round(w.rain24)}">${ic('check')}Count it</button><button class="btn sm" data-act="wxRainNo" data-t="${w.lastRainAt}">Not here</button></div>
+  </div>`;
+}
+function wxPromptLine(){
+  const w = wxNow();
+  if (!w) return null;
+  const [label] = wxLabel(w.code, w.isDay);
+  const parts = [`Weather in Chermside right now: ${w.temp != null ? Math.round(w.temp) + '°C' : 'unknown'}${label ? ', ' + label.toLowerCase() : ''}`];
+  if (w.max != null) parts.push(`today ${Math.round(w.min)}–${Math.round(w.max)}°C${w.prob != null ? ', ' + w.prob + '% chance of rain' : ''}${w.uv != null ? ', UV ' + Math.round(w.uv) : ''}`);
+  parts.push(`rain in the last 24 hours: ${w.rain24} mm`);
+  if (w.next.length) parts.push('next days: ' + w.next.map(n => `${WD[new Date(n.date + 'T12:00:00').getDay()]} ${Math.round(n.min)}–${Math.round(n.max)}°C${n.prob != null ? ' ' + n.prob + '% rain' : ''}`).join(', '));
+  return parts.join('; ') + '.';
+}
 
 const DOG = {
   toxic:{label:'Toxic to pets', cls:'plain', icon:'paw'},
@@ -711,6 +848,8 @@ function todayView(){
     <h1 class="ask">What needs <em>tending</em> today?</h1>`;
   h += updateNotice();
   if (!ps.length) return h + setupEmpty();
+  const w = wxNow();
+  h += wxCard(w) + wxRainPrompt(w, ps.filter(rainCounts));
 
   let waterN = 0, jobsN = 0;
   const sections = areaGroups().map(([area, g]) => {
@@ -736,7 +875,7 @@ function todayView(){
   h += `<div class="sum">${LEAF_ART}
     <div class="sc">${esc(seasonName())} in Brisbane</div>
     <div class="ttl">${title}</div>
-    <p>${esc(seasonTip())}</p>
+    <p>${esc(wxTip(w) || seasonTip())}</p>
     <div class="tiles">
       <div class="tl"><b>${waterN}</b><span>to water</span></div>
       <div class="tl"><b>${jobsN}</b><span>${jobsN === 1 ? 'job' : 'jobs'} due</span></div>
@@ -1114,6 +1253,13 @@ const A = {
       <div class="sheet-acts"><button class="btn" data-act="closeSheet">Cancel</button><button class="btn primary" data-act="rainYes">${ic('cloud-rain')}Log rain</button></div>`);
   },
   async rainYes(){ closeSheet(); await logIt({ kind:'rain', pot_id:null }, 'Rain logged'); },
+  async wxRainYes(el){
+    const t = Number(el.dataset.t), at = new Date(t && t < Date.now() ? t : Date.now()).toISOString();
+    const [r] = await store.insert('logs', { kind:'rain', pot_id:null, created_at:at, note:'About ' + el.dataset.mm + ' mm measured near Chermside' });
+    S.logs.push(r); S.logs.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+    render(); toast('Rain counted for the balcony pots');
+  },
+  wxRainNo(el){ try { localStorage.setItem('wxRainNo', el.dataset.t); } catch (e) {} render(); },
   async undo(el){
     const l = S.logs.find(x => x.id === el.dataset.id); if (!l) return;
     await store.remove('logs', l.id); S.logs = S.logs.filter(x => x.id !== l.id);
@@ -1513,6 +1659,7 @@ function buildPrompt(subject, purpose, extra){
   }[purpose];
   return [
     `I look after plants in ${CFG.place}. ${CFG.household} Today is ${when}.`,
+    wxPromptLine(),
     '',
     ask,
     extra ? 'More detail: ' + extra : null,
@@ -1695,6 +1842,7 @@ async function load(){
     render();
     if (!subscribed){ subscribed = true; store.subscribe(() => { clearTimeout(reloadTimer); reloadTimer = setTimeout(quietReload, 500); }); }
     if (!S.profiles[S.user.id] || !S.profiles[S.user.id].display_name) nameSheet(true);
+    loadWeather();
   } catch (e) {
     clearTimeout(loadTimer); console.error(e);
     if (!S.loaded){ S.loadError = e.message && !/fetch/i.test(e.message) ? e.message : 'No connection. Check you’re online and try again.'; render(); }
@@ -1712,7 +1860,7 @@ async function quietReload(){
 }
 let pendingRender = false;
 new MutationObserver(() => { if ($('#sheet-wrap').hidden && pendingRender){ pendingRender = false; render(); } }).observe($('#sheet-wrap'), { attributes:true, attributeFilter:['hidden'] });
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') quietReload(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible'){ quietReload(); if (S.loaded) loadWeather(); } });
 let lastDay = new Date().toDateString();
 setInterval(() => { const d = new Date().toDateString(); if (d !== lastDay){ lastDay = d; if ($('#sheet-wrap').hidden) render(); } }, 60000);
 
