@@ -153,6 +153,12 @@ h1.ask{position:relative;margin-top:18px;font-size:42px;line-height:1.02;font-we
 .st .k{font-size:12px;color:var(--muted)}
 .st .v{font-family:var(--serif);font-weight:700;font-size:20px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .st .u{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st-btn{position:relative;font:inherit;color:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.st-btn:active{transform:scale(.97)}
+.st-btn .st-ed{position:absolute;top:9px;right:9px;font-size:14px;color:var(--muted)}
+.daychips{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.chip{height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);background:var(--card);font-size:14px;font-weight:600;cursor:pointer}
+.chip.on{background:var(--green);border-color:var(--green);color:var(--on-green);font-weight:700}
 .st.due{background:var(--terra-bg);border-color:#E8C7B3}
 .st.due .k,.st.due .v,.st.due .u{color:var(--terra-ink)}
 .care .ci{width:34px;height:34px;border-radius:50%;background:var(--amber-bg);color:var(--brass-ink);display:grid;place-items:center;font-size:18px;flex:none}
@@ -984,7 +990,7 @@ function potView(id){
       ${pills ? `<div class="chips">${pills}</div>` : ''}</div>
     <div class="stats3">
       <div class="st"><div class="k">Water every</div><div class="v">${plural(i.interval, 'day')}</div><div class="u">in ${seasonName().toLowerCase()}${Number(p.adjust_days) ? ', learned' : ''}</div></div>
-      <div class="st"><div class="k">Last</div><div class="v">${i.lastW ? esc(cap(fmtDayL(i.lastW.created_at))) : '—'}</div><div class="u">${i.lastW ? (i.lastW.kind === 'rain' ? 'rain' : 'by ' + esc(firstName(i.lastW.created_by))) : 'not logged'}</div></div>
+      <button class="st st-btn" data-act="lastWater" data-id="${p.id}" aria-label="Last watered: ${i.lastW ? esc(fmtDayL(i.lastW.created_at)) : 'not logged'}. Tap to add an earlier watering">${ic('pencil', ' class="st-ed"')}<div class="k">Last</div><div class="v">${i.lastW ? esc(cap(fmtDayL(i.lastW.created_at))) : '—'}</div><div class="u">${i.lastW ? (i.lastW.kind === 'rain' ? 'rain' : 'by ' + esc(firstName(i.lastW.created_by))) : 'tap to add'}</div></button>
       <div class="st ${next[2]}"><div class="k">Next</div><div class="v">${next[0]}</div><div class="u">${next[1]}</div></div>
     </div>
     <div class="acts eq" style="margin-top:14px">
@@ -1259,6 +1265,23 @@ const A = {
     S.logs.push(r); S.logs.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
     render(); toast('Rain counted for the balcony pots');
   },
+  lastWater(el){
+    const p = potById(el.dataset.id); if (!p) return;
+    const now = new Date();
+    const days = [0, 1, 2, 3].map(n => { const d = addDays(startOfDay(now), -n); return [isoDay(d), n === 0 ? 'Today' : n === 1 ? 'Yesterday' : WD[d.getDay()] + ' ' + d.getDate()]; });
+    const people = Object.entries(S.profiles).filter(([, x]) => x && x.display_name && x.display_name.trim()).sort((a, b) => (b[0] === S.user.id) - (a[0] === S.user.id));
+    openSheet(`<h3>When was it watered?</h3>
+      <p class="muted">Add a watering for ${esc(p.name)} that wasn’t logged at the time. Its schedule counts on from that day.</p>
+      <form data-form="pastWater"><input type="hidden" name="pot" value="${p.id}">
+        <div class="flabel">Day</div>
+        <div class="daychips">${days.map(([d, l]) => `<button type="button" class="chip${d === days[1][0] ? ' on' : ''}" data-act="pickDay" data-d="${d}">${l}</button>`).join('')}</div>
+        <label class="f">Or pick a date<input type="date" name="date" required value="${days[1][0]}" max="${days[0][0]}" min="${isoDay(addDays(now, -365))}"></label>
+        ${people.length > 1 ? `<div class="flabel">Who watered it?</div><div class="seg">${people.map(([id], k) => `<label><input type="radio" name="by" value="${id}"${k === 0 ? ' checked' : ''}><span>${esc(firstName(id))}</span></label>`).join('')}</div>` : ''}
+        <p class="err" data-err></p>
+        <div class="sheet-acts"><button type="button" class="btn" data-act="closeSheet">Cancel</button><button class="btn primary" type="submit">${ic('droplet')}Save</button></div>
+      </form>`);
+  },
+  pickDay(el){ const f = el.closest('form'); f.elements.date.value = el.dataset.d; f.querySelectorAll('[data-act=pickDay]').forEach(b => b.classList.toggle('on', b === el)); },
   wxRainNo(el){ try { localStorage.setItem('wxRainNo', el.dataset.t); } catch (e) {} render(); },
   async undo(el){
     const l = S.logs.find(x => x.id === el.dataset.id); if (!l) return;
@@ -1495,6 +1518,21 @@ const F = {
     const n = (fd.get('name') || '').trim().slice(0, 40); if (!n) return;
     const row = await store.upsertProfile({ id:S.user.id, display_name:n });
     S.profiles[S.user.id] = row; closeSheet(true); render(); toast('Thanks, ' + n);
+  },
+  async pastWater(fd){
+    const p = potById(fd.get('pot')); if (!p){ closeSheet(); return; }
+    const v = fd.get('date'); if (!v) throw new Error('Pick a date.');
+    const [y, m, d] = v.split('-').map(Number), now = new Date();
+    let at = new Date(y, m - 1, d, 9, 0, 0);
+    if (isNaN(at)) throw new Error('Pick a date.');
+    if (isoDay(at) === isoDay(now)) at = now;
+    else if (at > now) throw new Error('That date is in the future.');
+    else if (at < addDays(now, -366)) throw new Error('Pick a date in the last year.');
+    const row = { kind:'water', pot_id:p.id, created_at:at.toISOString(), note:'Added later' };
+    if (fd.get('by')) row.created_by = fd.get('by');
+    const [r] = await store.insert('logs', row);
+    S.logs.push(r); S.logs.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+    closeSheet(); render(); toast(`Saved: ${p.name} watered ${fmtDayL(r.created_at)}`);
   },
   async note(fd){ closeSheet(); await logIt({ kind:'note', pot_id:fd.get('pot') || null, note:fd.get('note').trim().slice(0, 2000) }, 'Note saved'); },
   async harvest(fd){
@@ -1822,6 +1860,7 @@ document.addEventListener('submit', async e => {
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
 document.addEventListener('change', e => {
+  if (e.target.name === 'date' && e.target.form && e.target.form.dataset.form === 'pastWater') e.target.form.querySelectorAll('[data-act=pickDay]').forEach(b => b.classList.toggle('on', b.dataset.d === e.target.value));
   if (e.target.name === 'loc' && e.target.form){ const out = e.target.value === 'out'; e.target.form.classList.toggle('is-out', out); e.target.form.classList.toggle('is-in', !out); }
 });
 
