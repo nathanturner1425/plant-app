@@ -83,10 +83,18 @@ p{margin:0}
 .tab.on{color:var(--green);font-weight:600}
 .badge{position:absolute;top:2px;left:calc(50% + 6px);background:var(--terra);color:#fff;font-size:10.5px;font-weight:700;min-width:17px;height:17px;border-radius:9px;display:grid;place-items:center;padding:0 4px}
 .back{display:inline-flex;align-items:center;gap:4px;background:none;border:0;color:var(--green);font-weight:600;padding:6px 0;margin-bottom:4px;cursor:pointer;font-size:15px}
-.hero{border-radius:18px;overflow:hidden;background:var(--leaf);aspect-ratio:4/3;display:grid;place-items:center;color:var(--leaf-ink);margin:8px 0 12px;position:relative}
-.hero img{width:100%;height:100%;object-fit:cover}
+.hero{border-radius:18px;overflow:hidden;background:var(--leaf);aspect-ratio:1/1;display:grid;place-items:center;color:var(--leaf-ink);margin:8px 0 12px;position:relative}
+.hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .hero .ph{font-size:56px;opacity:.75}
 .hero .cam{position:absolute;right:10px;bottom:10px}
+.hero .adj{position:absolute;left:10px;bottom:10px}
+.adj-wrap{text-align:center;margin-top:12px}
+.adj-box{display:inline-block;position:relative;line-height:0;max-width:100%}
+.adj-box img{max-width:100%;max-height:46vh;border-radius:12px;cursor:crosshair;-webkit-user-select:none;user-select:none}
+.adj-dot{position:absolute;width:26px;height:26px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px rgba(0,0,0,.45);transform:translate(-50%,-50%);pointer-events:none}
+.adj-prev{width:140px;height:140px;border-radius:16px;overflow:hidden;background:var(--leaf);flex:none}
+.adj-prev img,.adj-thumb img{width:100%;height:100%;object-fit:cover}
+.adj-thumb{width:56px;height:56px;border-radius:12px;overflow:hidden;background:var(--leaf);flex:none}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .grid button{aspect-ratio:1;border:0;padding:0;border-radius:10px;overflow:hidden;background:var(--leaf);cursor:pointer}
 .grid img{width:100%;height:100%;object-fit:cover}
@@ -354,7 +362,7 @@ function liveStore(){
         db.from('logs').select('*').gte('created_at', since).order('created_at', { ascending:false }).limit(4000),
         db.from('suggestions').select('*').order('created_at')
       ]);
-      const missing = !!sugs.error || !ok(pots).every(p => 'area' in p);
+      const missing = !!sugs.error || !ok(pots).every(p => 'area' in p && 'cover_pos' in p) || !ok(plants).every(p => 'cover_pos' in p);
       return { profiles:ok(profiles), pots:ok(pots), plants:ok(plants), tasks:ok(tasks), logs:ok(logs), suggestions:sugs.error ? [] : sugs.data, needsUpdate:missing };
     },
     async insert(table, rows){ return ok(await db.from(table).insert(rows, { defaultToNull:false }).select()); },
@@ -406,8 +414,8 @@ function demoStore(){
   }
   const fill = (table, r) => Object.assign({ id:uid(), created_at:new Date().toISOString() },
     table === 'logs' ? { created_by:me, note:'', pot_id:null, plant_id:null, task_id:null, qty:null, unit:null, photo_path:null } : {},
-    table === 'pots' ? { area:'', spot:'', outdoor:true, gets_rain:true, size_note:'', has_saucer:null, water_summer:2, water_shoulder:3, water_winter:5, adjust_days:0, care_note:'', cover_photo:null, sort:0, archived:false } : {},
-    table === 'plants' ? { variety:'', species:'', id_status:'told', id_note:'', dog_safety:'unknown', dog_note:'', care:{}, planted_on:null, cover_photo:null, sort:0, archived:false } : {},
+    table === 'pots' ? { cover_pos:null, area:'', spot:'', outdoor:true, gets_rain:true, size_note:'', has_saucer:null, water_summer:2, water_shoulder:3, water_winter:5, adjust_days:0, care_note:'', cover_photo:null, sort:0, archived:false } : {},
+    table === 'plants' ? { cover_pos:null, variety:'', species:'', id_status:'told', id_note:'', dog_safety:'unknown', dog_note:'', care:{}, planted_on:null, cover_photo:null, sort:0, archived:false } : {},
     table === 'tasks' ? { plant_id:null, kind:'other', detail:'', months:[1,2,3,4,5,6,7,8,9,10,11,12], active:true } : {},
     table === 'suggestions' ? { pot_id:null, plant_id:null, detail:'', status:'open', decided_by:null, decided_at:null, created_by:me } : {},
     r);
@@ -500,9 +508,28 @@ function dogFlag(potId){
 }
 
 /* ---------- rendering ---------- */
+function parsePos(v){
+  if (!v) return null;
+  const a = String(v).trim().split(/\s+/).map(Number);
+  if (a.length < 5 || a.some(n => !Number.isFinite(n))) return null;
+  const c = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
+  return [c(a[0], 0, 100), c(a[1], 0, 100), c(a[2], 0, 100), c(a[3], 0, 100), c(a[4], 1, 4), c(a[5] ?? 50, 0, 100), c(a[6] ?? 50, 0, 100)];
+}
+function posCss(v){ const a = parsePos(v); return a ? `object-position:${a[0]}% ${a[1]}%;transform:scale(${a[4]});transform-origin:${a[2]}% ${a[3]}%` : ''; }
+// Work out how to show a photo in a square frame so the tapped point (u, v in %) sits as close to the centre as possible
+function computePos(u, v, z, w, h){
+  const c01 = n => Math.min(1, Math.max(0, n));
+  const r = w && h ? w / h : 1;
+  let px = 0.5, py = 0.5, fx = u / 100, fy = v / 100;
+  if (r > 1){ const p = c01((fx * r - 0.5) / (r - 1)); px = p; fx = fx * r - p * (r - 1); }
+  else if (r < 1){ const q = 1 / r; const p = c01((fy * q - 0.5) / (q - 1)); py = p; fy = fy * q - p * (q - 1); }
+  const ox = z > 1 ? c01((z * fx - 0.5) / (z - 1)) : fx, oy = z > 1 ? c01((z * fy - 0.5) / (z - 1)) : fy;
+  const r1 = n => Math.round(n * 10) / 10;
+  return [px * 100, py * 100, ox * 100, oy * 100].map(r1).concat([Math.round(z * 100) / 100, r1(u), r1(v)]).join(' ');
+}
 const ic = (n, extra = '') => `<i class="ti ti-${n}" aria-hidden="true"${extra}></i>`;
-const img = (path, alt = '') => path ? `<img data-photo="${esc(path)}" alt="${esc(alt)}"${urlCache[path] ? ` src="${esc(urlCache[path])}"` : ''}>` : '';
-function thumb(path, icon, cls = ''){ return `<div class="thumb ${cls}">${path ? img(path) : ic(icon)}</div>`; }
+const img = (path, alt = '', pos) => path ? `<img data-photo="${esc(path)}" alt="${esc(alt)}"${urlCache[path] ? ` src="${esc(urlCache[path])}"` : ''}${posCss(pos) ? ` style="${posCss(pos)}"` : ''}>` : '';
+function thumb(path, icon, cls = '', pos){ return `<div class="thumb ${cls}">${path ? img(path, '', pos) : ic(icon)}</div>`; }
 function dogPill(level){ if (!level) return ''; const d = DOG[level]; return `<span class="pill ${d.cls}">${ic(d.icon)}${d.label}</span>`; }
 
 function render(){
@@ -564,7 +591,7 @@ function potRow(p, i, withActions){
   const ideas = openSugs().filter(x => x.pot_id === p.id).length;
   const due = i.left <= 0 && !i.handledToday;
   return `<div class="item">
-    <div class="tap row grow" data-act="openPot" data-id="${p.id}">${thumb(p.cover_photo, 'plant-2')}
+    <div class="tap row grow" data-act="openPot" data-id="${p.id}">${thumb(p.cover_photo, 'plant-2', '', p.cover_pos)}
       <div class="grow"><div class="t">${esc(p.name)}</div><div class="s">${waterStatus(p, i)}</div>
       ${ideas && !withActions ? `<div class="chips"><span class="pill plain">${ic('bulb')}${plural(ideas, 'suggestion')}</span></div>` : ''}</div></div>
     ${withActions && due ? `<div class="acts" style="flex-direction:column;gap:6px">
@@ -670,7 +697,7 @@ function potsView(){
   h += areaGroups().map(([area, g]) => {
     const body = `<div class="list">${g.list.map(p => {
       const pl = plantsIn(p.id), i = waterInfo(p), ideas = openSugs().filter(x => x.pot_id === p.id).length;
-      return `<div class="item tap" data-act="openPot" data-id="${p.id}">${thumb(p.cover_photo, 'plant-2')}
+      return `<div class="item tap" data-act="openPot" data-id="${p.id}">${thumb(p.cover_photo, 'plant-2', '', p.cover_pos)}
         <div class="grow"><div class="t">${esc(p.name)}</div><div class="s">${esc(pl.map(plantLabel).join(', ') || 'No plants yet')}</div>
         <div class="chips">${i.handledToday ? `<span class="pill">${ic('check')}Done today</span>` : i.left <= 0 ? `<span class="pill terra">${ic('droplet')}${fmtDue(i.left)}</span>` : `<span class="pill sky">${ic('droplet')}${fmtDue(i.left)}</span>`}${ideas ? `<span class="pill plain">${ic('bulb')}${ideas}</span>` : ''}</div></div>${ic('chevron-right', ' style="color:var(--muted)"')}</div>`;
     }).join('')}</div>`;
@@ -690,7 +717,8 @@ function potView(id){
   let h = `<button class="back" data-act="back">${ic('chevron-left')}Back</button>
     <div class="top"><h1>${esc(p.name)}</h1><button class="btn sm" data-act="editPot" data-id="${p.id}">${ic('pencil')}Edit</button></div>
     <p class="muted small">${ic(p.outdoor ? 'sun' : 'home')} ${esc(areaOf(p))}${spotOf(p) ? ' · ' + esc(spotOf(p)) : ''}${p.size_note ? ' · ' + esc(p.size_note) : ''}</p>
-    <div class="hero">${p.cover_photo ? img(p.cover_photo, p.name) : `<span class="ph">${ic('plant-2')}</span>`}
+    <div class="hero">${p.cover_photo ? img(p.cover_photo, p.name, p.cover_pos) : `<span class="ph">${ic('plant-2')}</span>`}
+      ${p.cover_photo ? `<button class="btn sm adj" data-act="adjust" data-t="pot" data-id="${p.id}">${ic('crop')}Adjust</button>` : ''}
       <button class="btn sm cam" data-act="photo" data-pot="${p.id}">${ic('camera')}Add photo</button></div>
     <div class="card">
       <div class="row"><div class="grow"><div style="font-weight:600">${i.handledToday ? 'Checked today' : fmtDue(i.left)}</div>
@@ -705,7 +733,7 @@ function potView(id){
   if (p.care_note) h += `<div class="tip" style="margin-top:12px">${esc(p.care_note)}</div>`;
   h += sugSection(S.suggestions.filter(x => x.pot_id === id));
   h += `<h2>Plants</h2>`;
-  h += pl.length ? `<div class="list">` + pl.map(x => `<div class="item tap" data-act="openPlant" data-id="${x.id}">${thumb(x.cover_photo, x.care && x.care.harvest ? 'seeding' : 'leaf')}
+  h += pl.length ? `<div class="list">` + pl.map(x => `<div class="item tap" data-act="openPlant" data-id="${x.id}">${thumb(x.cover_photo, x.care && x.care.harvest ? 'seeding' : 'leaf', '', x.cover_pos)}
       <div class="grow"><div class="t">${esc(plantLabel(x))}</div><div class="s">${esc(x.species || '')}${x.species ? ' · ' : ''}${esc(IDS[x.id_status] || '')}</div>
       </div>${ic('chevron-right', ' style="color:var(--muted)"')}</div>`).join('') + `</div>`
     : `<div class="card empty">${ic('seeding')}No plants in this pot yet.</div>`;
@@ -740,7 +768,8 @@ function plantView(id){
   const care = x.care || {};
   let h = `<button class="back" data-act="back">${ic('chevron-left')}${esc(pot ? pot.name : 'Back')}</button>
     <div class="top"><div><h1>${esc(x.common_name)}</h1>${x.variety ? `<p class="muted">‘${esc(x.variety)}’</p>` : ''}</div><button class="btn sm" data-act="editPlant" data-id="${x.id}">${ic('pencil')}Edit</button></div>
-    <div class="hero">${x.cover_photo ? img(x.cover_photo, x.common_name) : `<span class="ph">${ic(care.harvest ? 'seeding' : 'leaf')}</span>`}
+    <div class="hero">${x.cover_photo ? img(x.cover_photo, x.common_name, x.cover_pos) : `<span class="ph">${ic(care.harvest ? 'seeding' : 'leaf')}</span>`}
+      ${x.cover_photo ? `<button class="btn sm adj" data-act="adjust" data-t="plant" data-id="${x.id}">${ic('crop')}Adjust</button>` : ''}
       <button class="btn sm cam" data-act="photo" data-pot="${x.pot_id}" data-plant="${x.id}">${ic('camera')}Add photo</button></div>
     <div class="chips" style="margin-bottom:12px"><span class="pill ${x.id_status === 'unsure' ? 'amber' : ''}">${ic(x.id_status === 'unsure' ? 'help-circle' : 'leaf')}${esc(IDS[x.id_status] || 'ID')}</span>${dogPill(x.dog_safety)}</div>
     <div class="card"><dl class="kv"><dt>Species</dt><dd><i>${esc(x.species || 'Not set')}</i></dd>${x.planted_on ? `<dt>Planted</dt><dd>${esc(fmtDay(x.planted_on))}</dd>` : ''}</dl>
@@ -892,8 +921,8 @@ $('#file').addEventListener('change', async e => {
     const path = await store.upload(blob);
     const [row] = await store.insert('logs', { kind:'photo', pot_id:potId || null, plant_id:plantId || null, photo_path:path, note:'' });
     S.logs.unshift(row);
-    if (plantId && !plantById(plantId).cover_photo) Object.assign(plantById(plantId), await store.update('plants', plantId, { cover_photo:path }));
-    if (potId && !plantId && !potById(potId).cover_photo) Object.assign(potById(potId), await store.update('pots', potId, { cover_photo:path }));
+    if (plantId && !plantById(plantId).cover_photo) Object.assign(plantById(plantId), await store.update('plants', plantId, { cover_photo:path, cover_pos:null }));
+    if (potId && !plantId && !potById(potId).cover_photo) Object.assign(potById(potId), await store.update('pots', potId, { cover_photo:path, cover_pos:null }));
     render(); toast('Photo added');
   } catch (err) { console.error(err); toast(errMsg(err)); }
 });
@@ -978,8 +1007,8 @@ const A = {
   },
   async setCover(el){
     const l = S.logs.find(x => x.id === el.dataset.id);
-    if (el.dataset.t === 'pot') Object.assign(potById(l.pot_id), await store.update('pots', l.pot_id, { cover_photo:l.photo_path }));
-    else Object.assign(plantById(l.plant_id), await store.update('plants', l.plant_id, { cover_photo:l.photo_path }));
+    if (el.dataset.t === 'pot') Object.assign(potById(l.pot_id), await store.update('pots', l.pot_id, { cover_photo:l.photo_path, cover_pos:null }));
+    else Object.assign(plantById(l.plant_id), await store.update('plants', l.plant_id, { cover_photo:l.photo_path, cover_pos:null }));
     closeSheet(); render(); toast('Photo updated');
   },
   delPhoto(el){
@@ -989,8 +1018,8 @@ const A = {
   async delPhotoYes(el){
     const l = S.logs.find(x => x.id === el.dataset.id); closeSheet();
     await store.remove('logs', l.id); S.logs = S.logs.filter(x => x.id !== l.id);
-    for (const p of S.pots) if (p.cover_photo === l.photo_path) Object.assign(p, await store.update('pots', p.id, { cover_photo:null }));
-    for (const p of S.plants) if (p.cover_photo === l.photo_path) Object.assign(p, await store.update('plants', p.id, { cover_photo:null }));
+    for (const p of S.pots) if (p.cover_photo === l.photo_path) Object.assign(p, await store.update('pots', p.id, { cover_photo:null, cover_pos:null }));
+    for (const p of S.plants) if (p.cover_photo === l.photo_path) Object.assign(p, await store.update('plants', p.id, { cover_photo:null, cover_pos:null }));
     try { await store.removePhoto(l.photo_path); } catch (e) { console.warn(e); }
     render(); toast('Photo deleted');
   },
@@ -1081,6 +1110,15 @@ const A = {
   name(){ nameSheet(false); },
   toggleArea(el){ const k = el.dataset.k; COLL[k] = el.getAttribute('aria-expanded') !== 'true'; try { localStorage.setItem('areas', JSON.stringify(COLL)); } catch (e) {} render(); },
   toggleSugHist(){ S.showSugHist = !S.showSugHist; render(); },
+  adjust(el){ adjustSheet(el.dataset.t, el.dataset.id); },
+  adjReset(){ if (!ADJ) return; ADJ.u = 50; ADJ.v = 50; ADJ.z = 1; const z = $('#adjZoom'); if (z) z.value = 1; adjDraw(); },
+  async adjSave(el){
+    if (!ADJ) return; el.disabled = true;
+    const pos = computePos(ADJ.u, ADJ.v, ADJ.z, ADJ.w, ADJ.h);
+    const row = ADJ.t === 'pot' ? potById(ADJ.id) : plantById(ADJ.id);
+    Object.assign(row, await store.update(ADJ.t === 'pot' ? 'pots' : 'plants', ADJ.id, { cover_pos:pos }));
+    ADJ = null; closeSheet(); render(); toast('Photo adjusted');
+  },
   async sugDone(el){
     const x = S.suggestions.find(y => y.id === el.dataset.id); if (!x) return;
     Object.assign(x, await store.update('suggestions', x.id, { status:'done', decided_by:S.user.id, decided_at:new Date().toISOString() }));
@@ -1213,6 +1251,37 @@ const F = {
   }
 };
 const clampInt = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.round(Number(v) || lo)));
+
+let ADJ = null;
+function adjustSheet(t, id){
+  const row = t === 'pot' ? potById(id) : plantById(id);
+  if (!row || !row.cover_photo) return;
+  const a = parsePos(row.cover_pos);
+  ADJ = { t, id, u:a ? a[5] : 50, v:a ? a[6] : 50, z:a ? a[4] : 1, w:0, h:0 };
+  const src = urlCache[row.cover_photo] ? ` src="${esc(urlCache[row.cover_photo])}"` : '';
+  openSheet(`<h3>Adjust photo</h3><p class="muted small">Tap the plant to centre the photo on it, then zoom in if you like.</p>
+    <div class="adj-wrap"><div class="adj-box"><img id="adjImg" data-photo="${esc(row.cover_photo)}"${src} alt="Full photo"><span id="adjDot" class="adj-dot"></span></div></div>
+    <label class="f">Zoom<input id="adjZoom" type="range" min="1" max="3" step="0.05" value="${ADJ.z}"></label>
+    <div class="row" style="margin-top:12px;align-items:flex-end"><div class="adj-prev"><img id="adjPrev" data-photo="${esc(row.cover_photo)}"${src} alt="Preview"></div><div class="adj-thumb"><img id="adjPrev2" data-photo="${esc(row.cover_photo)}"${src} alt=""></div><p class="small muted grow">How it will look</p></div>
+    <div class="sheet-acts"><button class="btn" data-act="adjReset">Reset</button><button class="btn primary" data-act="adjSave">${ic('check')}Save</button></div>`);
+  const im = $('#adjImg');
+  const ready = () => { if (!ADJ) return; ADJ.w = im.naturalWidth; ADJ.h = im.naturalHeight; adjDraw(); };
+  if (im.complete && im.naturalWidth) ready(); else im.addEventListener('load', ready, { once:true });
+  im.addEventListener('click', e => {
+    const r = im.getBoundingClientRect(); if (!ADJ || !r.width) return;
+    ADJ.u = Math.min(100, Math.max(0, (e.clientX - r.left) / r.width * 100));
+    ADJ.v = Math.min(100, Math.max(0, (e.clientY - r.top) / r.height * 100));
+    adjDraw();
+  });
+  $('#adjZoom').addEventListener('input', e => { if (!ADJ) return; ADJ.z = Number(e.target.value) || 1; adjDraw(); });
+  adjDraw();
+}
+function adjDraw(){
+  if (!ADJ) return;
+  const dot = $('#adjDot'); if (dot){ dot.style.left = ADJ.u + '%'; dot.style.top = ADJ.v + '%'; }
+  const css = posCss(computePos(ADJ.u, ADJ.v, ADJ.z, ADJ.w, ADJ.h));
+  ['#adjPrev', '#adjPrev2'].forEach(sel => { const e = $(sel); if (e) e.setAttribute('style', css); });
+}
 
 function nameSheet(locked){
   const me = S.profiles[S.user.id];
