@@ -409,7 +409,7 @@ const CFG = {
 const DEMO = new URLSearchParams(location.search).has('demo');
 // When this copy of the app was made. Changed every time a new index.html is made,
 // and compared with the copy on GitHub to tell whether the phone has the latest version.
-const APP_BUILD = '2026-12-13T09:45:00+10:00';
+const APP_BUILD = '2026-12-13T09:57:00+10:00';
 
 /* ---------- small helpers ---------- */
 const $ = s => document.querySelector(s);
@@ -884,11 +884,13 @@ const mlText = ml => Math.round(ml).toLocaleString('en-AU') + ' mL';
 const fmtL = n => mlText(Math.round(Number(n) * 1000 / 10) * 10);
 const givenOf = l => l && l.kind === 'water' && Number(l.qty) > 0 ? Number(l.qty) : null;
 function lastGiven(p){ const l = S.logs.find(x => x.kind === 'water' && x.pot_id === p.id && givenOf(x)); return l ? givenOf(l) : null; }
-// The wheel runs from 100 mL to 10 litres in 100 mL steps
-const WHEEL_MAX = 10000, WHEEL_STEP = 100, WHEEL_H = 44;
-const toWheel = litres => Math.min(WHEEL_MAX, Math.max(WHEEL_STEP, Math.round(litres * 1000 / WHEEL_STEP) * WHEEL_STEP));
+// The wheel runs in 50 mL steps up to 1,000 mL (small indoor pots), then 100 mL steps up to 10 litres
+const WHEEL_MIN = 50, WHEEL_MAX = 10000, WHEEL_H = 44;
+const WHEEL_VALS = (() => { const v = []; for (let x = 50; x <= 1000; x += 50) v.push(x); for (let x = 1100; x <= WHEEL_MAX; x += 100) v.push(x); return v; })();
+const toWheel = litres => { const ml = litres * 1000; return Math.min(WHEEL_MAX, Math.max(WHEEL_MIN, ml < 1000 ? Math.round(ml / 50) * 50 : Math.round(ml / 100) * 100)); };
+const wheelIndex = ml => { let k = 0, d = Infinity; WHEEL_VALS.forEach((v, j) => { const e = Math.abs(v - ml); if (e < d){ d = e; k = j; } }); return k; };
 function wheelHtml(name, value, label){
-  const vals = []; for (let v = WHEEL_STEP; v <= WHEEL_MAX; v += WHEEL_STEP) vals.push(v);
+  const vals = WHEEL_VALS;
   return `<div class="wheel" data-wheel>
     <div class="wheel-band" aria-hidden="true"></div>
     <div class="wheel-sc" tabindex="0" role="listbox" aria-label="${esc(label)}">
@@ -899,7 +901,7 @@ function wheelHtml(name, value, label){
   </div>`;
 }
 function wheelSet(w, ml, smooth){
-  const sc = w.querySelector('.wheel-sc'), k = Math.round(ml / WHEEL_STEP) - 1;
+  const sc = w.querySelector('.wheel-sc'), k = wheelIndex(ml);
   sc.scrollTo({ top:k * WHEEL_H, behavior:smooth ? 'smooth' : 'auto' });
   if (!smooth) wheelRead(w);
 }
@@ -917,7 +919,8 @@ function initWheels(root = document){
     sc.addEventListener('click', e => { const it = e.target.closest('.wheel-it'); if (it) wheelSet(w, Number(it.dataset.v), true); });
     sc.addEventListener('keydown', e => {
       if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
-      e.preventDefault(); wheelSet(w, Number(w.querySelector('input').value) + (e.key === 'ArrowUp' ? -WHEEL_STEP : WHEEL_STEP), true);
+      e.preventDefault(); const k = wheelIndex(Number(w.querySelector('input').value)) + (e.key === 'ArrowUp' ? -1 : 1);
+      wheelSet(w, WHEEL_VALS[Math.min(WHEEL_VALS.length - 1, Math.max(0, k))], true);
     });
     wheelSet(w, Number(w.querySelector('input').value), false);
   });
@@ -926,12 +929,15 @@ let waterBack = null;   // the list sheet to return to after the "how much" shee
 function waterAmtSheet(p){
   const sa = smartAmount(p), last = lastGiven(p) ? toWheel(lastGiven(p)) : null;
   const sug = sa ? toWheel(sa.litres) : null;
-  const def = last || sug || (parseVol(p.water_amount) ? toWheel(parseVol(p.water_amount)) : 1000);
+  const usual = !sa && parseVol(p.water_amount) ? toWheel(parseVol(p.water_amount)) : null;
+  const def = last || sug || usual || (p.outdoor ? 1000 : 300);
   const chips = [];
   if (last) chips.push(['Same as last time', last]);
   if (sug && sug !== last) chips.push([sa.when === 'today' ? 'Suggested today' : 'Suggested', sug]);
+  if (usual && usual !== last) chips.push(['Usual amount', usual]);
   return `<h3>How much did ${esc(p.name)} get?</h3>
-    <p class="sh-sub">${sug ? `Suggested ${sa.when === 'today' ? 'today' : 'now'}: about ${mlText(sug)}${sa.reason ? ', because of ' + esc(sa.reason) : ''}. ` : ''}${noDrain(p) ? 'It can’t drain yet, so only water when the top few centimetres are dry.' : 'Stop when it starts to drip out the bottom.'}</p>
+    <p class="sh-sub">${p.outdoor ? `${sug ? `Suggested ${sa.when === 'today' ? 'today' : 'now'}: about ${mlText(sug)}${sa.reason ? ', because of ' + esc(sa.reason) : ''}. ` : ''}${noDrain(p) ? 'It can’t drain yet, so only water when the top few centimetres are dry.' : 'Stop when it starts to drip out the bottom.'}`
+      : `${p.water_amount ? 'Usual: ' + esc(p.water_amount) + '.' : 'Pick roughly how much you gave.'}${noDrain(p) ? ' It can’t drain, so go easy.' : ''}`}</p>
     <form data-form="waterAmt"><input type="hidden" name="pot" value="${p.id}">
       ${wheelHtml('ml', def, 'Millilitres given')}
       ${chips.length ? `<div class="amt-chips">${chips.map(([l, v]) => `<button type="button" class="chip" data-act="amtSet" data-v="${v}">${l} · ${mlText(v)}</button>`).join('')}</div>` : ''}
@@ -2139,8 +2145,7 @@ const A = {
   filter(el){ S.filter = el.dataset.v; render(); },
   async water(el){
     const p = potById(el.dataset.id); if (!p) return;
-    if (p.outdoor){ waterBack = LIVE; openSheet(waterAmtSheet(p)); initWheels($('#sheet')); return; }
-    await logIt({ kind:'water', pot_id:p.id }, 'Watered ' + p.name);
+    waterBack = LIVE; openSheet(waterAmtSheet(p)); initWheels($('#sheet'));
   },
   amtSet(el){ wheelSet(el.closest('form').querySelector('[data-wheel]'), Number(el.dataset.v), true); },
   amtCancel(){ const back = waterBack; waterBack = null; closeSheet(true); if (back) openLive(back); },
@@ -2173,9 +2178,9 @@ const A = {
         <div class="flabel">Day</div>
         <div class="daychips">${days.map(([d, l]) => `<button type="button" class="chip${d === days[1][0] ? ' on' : ''}" data-act="pickDay" data-d="${d}">${l}</button>`).join('')}</div>
         <label class="f">Or pick a date<input type="date" name="date" required value="${days[1][0]}" max="${days[0][0]}" min="${isoDay(addDays(now, -365))}"></label>
-        ${p.outdoor ? (() => { const lg = lastGiven(p) ? toWheel(lastGiven(p)) : 0, o = ['<option value="">Not sure</option>'];
-          for (let v = WHEEL_STEP; v <= WHEEL_MAX; v += WHEEL_STEP) o.push(`<option value="${v}"${v === lg ? ' selected' : ''}>${mlText(v)}</option>`);
-          return `<label class="f">How much? (optional)<select name="ml">${o.join('')}</select></label>`; })() : ''}
+        ${(() => { const lg = lastGiven(p) ? toWheel(lastGiven(p)) : 0, o = ['<option value="">Not sure</option>'];
+          WHEEL_VALS.forEach(v => o.push(`<option value="${v}"${v === lg ? ' selected' : ''}>${mlText(v)}</option>`));
+          return `<label class="f">How much? (optional)<select name="ml">${o.join('')}</select></label>`; })()}
         ${people.length > 1 ? `<div class="flabel">Who watered it?</div><div class="seg">${people.map(([id], k) => `<label><input type="radio" name="by" value="${id}"${k === 0 ? ' checked' : ''}><span>${esc(firstName(id))}</span></label>`).join('')}</div>` : ''}
         <p class="err" data-err></p>
         <div class="sheet-acts"><button type="button" class="btn" data-act="closeSheet">Cancel</button><button class="btn primary" type="submit">${ic('droplet')}Save</button></div>
@@ -2457,7 +2462,7 @@ const F = {
   async waterAmt(fd){
     const p = potById(fd.get('pot')); if (!p){ closeSheet(); return; }
     const ml = Number(fd.get('ml')), q = ml / 1000;
-    if (!(ml >= WHEEL_STEP) || ml > WHEEL_MAX) throw new Error('Pick an amount on the wheel.');
+    if (!(ml >= WHEEL_MIN) || ml > WHEEL_MAX) throw new Error('Pick an amount on the wheel.');
     const row = { kind:'water', pot_id:p.id };
     if (q > 0){ row.qty = Math.round(q * 1000) / 1000; row.unit = 'L'; }
     const dr = fd.get('drain'); if (dr && DRAIN[dr] && dbHas(3)) row.status = 'drain:' + dr;
@@ -2488,7 +2493,7 @@ const F = {
     else if (at < addDays(now, -366)) throw new Error('Pick a date in the last year.');
     const row = { kind:'water', pot_id:p.id, created_at:at.toISOString(), note:'Added later' };
     const pm = Number(fd.get('ml'));
-    if (pm >= WHEEL_STEP && pm <= WHEEL_MAX){ row.qty = pm / 1000; row.unit = 'L'; }
+    if (pm >= WHEEL_MIN && pm <= WHEEL_MAX){ row.qty = pm / 1000; row.unit = 'L'; }
     if (fd.get('by')) row.created_by = fd.get('by');
     const [r] = await store.insert('logs', row);
     S.logs.push(r); S.logs.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
