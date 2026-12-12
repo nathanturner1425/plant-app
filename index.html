@@ -297,6 +297,9 @@ form.is-out [data-in],form.is-in [data-out]{display:none}
 .photo-due{display:flex;align-items:center;gap:12px;margin-top:10px;padding:12px 14px;border-radius:16px;background:var(--card);border:1px solid var(--line)}
 /* lists opened from the summary, and the photo round */
 .sh-sub{font-size:14px;line-height:1.45;color:var(--muted)}
+.tag.nohole{padding-left:16px}
+.tag.nohole::before{display:none}
+.feedline{display:flex;align-items:center;gap:5px;font-size:12.5px;font-weight:700;color:var(--leaf-ink);margin-top:3px}
 .linkbtn{background:none;border:0;padding:0;font:inherit;font-weight:700;color:var(--leaf-ink);text-decoration:underline;cursor:pointer}
 .sh-group{display:flex;align-items:center;gap:6px;width:100%;background:none;border:0;padding:0;font-family:var(--sc);font-weight:600;font-size:16px;letter-spacing:.05em;color:var(--brass-ink);margin:18px 0 6px 2px;text-align:left}
 button.sh-group{cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -394,7 +397,7 @@ const CFG = {
 const DEMO = new URLSearchParams(location.search).has('demo');
 // When this copy of the app was made. Changed every time a new index.html is made,
 // and compared with the copy on GitHub to tell whether the phone has the latest version.
-const APP_BUILD = '2026-12-12T19:28:00+10:00';
+const APP_BUILD = '2026-12-12T20:55:00+10:00';
 
 /* ---------- small helpers ---------- */
 const $ = s => document.querySelector(s);
@@ -1231,13 +1234,45 @@ function setupEmpty(){
     <button class="btn block" style="margin-top:8px" data-act="import">${ic('clipboard')}Paste Claude’s plant card</button></div>`;
 }
 
+/* ---------- feeds and supplies (shared, kept in settings) ---------- */
+const supplyList = () => (S.settings.supplies && Array.isArray(S.settings.supplies.list)) ? S.settings.supplies.list : [];
+function supplyFor(pot, kind = 'feed'){
+  if (!pot) return null;
+  const list = supplyList().filter(x => (x.kind || 'feed') === kind);
+  return list.find(x => Array.isArray(x.pots) && x.pots.includes(pot.id))
+    || list.find(x => !(Array.isArray(x.pots) && x.pots.length) && (x.scope === 'all' || (x.scope === 'balcony' && pot.outdoor) || (x.scope === 'indoor' && !pot.outdoor))) || null;
+}
+function supplyPots(x){
+  return pots().filter(p => supplyFor(p, x.kind || 'feed') === x);
+}
+const scopeLabel = x => Array.isArray(x.pots) && x.pots.length ? 'Chosen pots' : x.scope === 'balcony' ? 'All balcony pots' : x.scope === 'indoor' ? 'All indoor pots' : 'Every pot';
+function feedLine(t){
+  if (t.kind !== 'feed') return '';
+  const x = supplyFor(potById(t.pot_id));
+  return x ? `<div class="feedline">${ic('bottle')}Use ${esc(x.short || x.name)}</div>` : '';
+}
+function suppliesSheet(){
+  const list = supplyList();
+  let h = `<h3>Feeds</h3>`;
+  if (!list.length) return h + `<div class="sh-empty">${ic('bottle')}<div>No feeds set yet. Ask Claude which to buy, then paste its plant card.</div></div>` + sheetClose();
+  h += `<p class="sh-sub">What to buy, and which pots each one is for. Each feed job shows the one to use.</p>`;
+  h += list.map(x => {
+    const ps = supplyPots(x);
+    return `<div class="tag nohole"><div class="tt">${esc(x.short || x.name)}</div>
+      <div class="small muted" style="margin-top:2px">${esc(x.name)}${x.where ? ' · ' + esc(x.where) : ''}</div>
+      ${x.how ? `<p>${esc(x.how)}</p>` : ''}
+      <p class="small" style="margin-top:8px"><b>${esc(scopeLabel(x))}</b>${ps.length ? ': ' + esc(ps.map(p => p.name).join(', ')) : ''}</p></div>`;
+  }).join('');
+  return h + `<div class="sheet-acts"><button class="btn" data-act="closeSheet">Close</button><button class="btn primary" data-act="copySupplies">${ic('copy')}Copy shopping list</button></div>`;
+}
+
 function taskItem(t, i, showPot){
   const pot = potById(t.pot_id);
   const sub = showPot ? esc(pot ? pot.name : '') + ' · ' + (i.left < 0 ? `<span style="color:var(--terra);font-weight:700">${fmtDue(i.left)}</span>` : 'due today')
     : (!t.active ? 'Paused' : !i.inSeason ? 'Resumes in ' + (nextSeasonMonth(t) || '—') : every(t.every_days) + ' · ' + (i.left <= 0 ? (i.left < 0 ? fmtDue(i.left).toLowerCase() : 'due today') : 'next ' + dueOn(i.left)));
   return `<div class="item job">
     <div class="tap row grow" data-act="taskInfo" data-id="${t.id}">${thumb(null, TASK_ICON[t.kind] || 'list-check', 'sm')}
-      <div class="grow"><div class="t">${esc(t.title)}</div><div class="s">${sub}${i.last ? ' · last ' + fmtDayL(i.last.created_at) + ' by ' + esc(who(i.last.created_by)) : ''}</div></div></div>
+      <div class="grow"><div class="t">${esc(t.title)}</div><div class="s">${sub}${i.last ? ' · last ' + fmtDayL(i.last.created_at) + ' by ' + esc(who(i.last.created_by)) : ''}</div>${feedLine(t)}</div></div>
     ${t.active && i.inSeason ? `<button class="btn ${showPot ? 'primary ' : ''}sm" data-act="taskDone" data-id="${t.id}">${ic('check')}Done</button>` : ''}
   </div>`;
 }
@@ -1482,6 +1517,7 @@ function moreView(){
     <h2>Garden</h2>
     <div class="list">
       <div class="item tap" data-act="editPot">${thumb(null, 'plus', 'sm')}<div class="grow"><div class="t">Add a pot</div></div>${ic('chevron-right')}</div>
+      <div class="item tap" data-act="supplies">${thumb(null, 'bottle', 'sm')}<div class="grow"><div class="t">Feeds</div><div class="s">${supplyList().length ? esc(supplyList().map(x => x.short || x.name).join(' and ')) : 'Which plant food to buy, and which pots each is for.'}</div></div>${ic('chevron-right')}</div>
       <div class="item tap" data-act="holiday">${thumb(null, 'plane', 'sm')}<div class="grow"><div class="t">Holiday mode</div><div class="s">${hol() ? 'Away ' + esc(fmtIso(hol().from)) + ' to ' + esc(fmtIso(hol().to)) : 'Plan watering while you’re away and send a list to a plant-sitter.'}</div></div>${ic('chevron-right')}</div>
       <div class="item tap" data-act="backup">${thumb(null, 'download', 'sm')}<div class="grow"><div class="t">Back up everything</div><div class="s">Saves all your pots, plants and logs as a file.</div></div>${ic('chevron-right')}</div>
     </div>
@@ -2038,6 +2074,7 @@ const A = {
     const t = S.tasks.find(x => x.id === el.dataset.id), i = taskInfo(t), pot = potById(t.pot_id);
     openSheet(`<h3>${esc(t.title)}</h3><p class="muted small">${esc(pot ? pot.name : '')} · ${every(t.every_days)}${i.inSeason ? '' : ' · paused until ' + esc(nextSeasonMonth(t) || '')}</p>
       ${t.detail ? `<p style="margin-top:10px">${esc(t.detail)}</p>` : ''}
+      ${(x => x ? `<div class="amt-card" style="background:var(--leaf);color:var(--leaf-ink)">${ic('bottle')}<div><b>Use</b><span>${esc(x.short || x.name)}</span>${x.how ? `<em>${esc(x.how)}</em>` : ''}</div></div>` : '')(t.kind === 'feed' ? supplyFor(pot) : null)}
       <p class="small muted" style="margin-top:10px">${i.last ? 'Last done ' + esc(fmtWhen(i.last.created_at)) + ' by ' + esc(who(i.last.created_by)) + '.' : 'Not logged yet.'} ${i.inSeason ? (i.left <= 0 ? 'Due now.' : 'Next due ' + dueOn(i.left) + '.') : ''}</p>
       <div class="sheet-acts"><button class="btn" data-act="editTask" data-id="${t.id}">${ic('pencil')}Edit</button>${t.active ? `<button class="btn" data-act="taskSkip" data-id="${t.id}">Skip</button><button class="btn primary" data-act="taskDone" data-id="${t.id}">${ic('check')}Done</button>` : ''}</div>`);
   },
@@ -2172,6 +2209,12 @@ const A = {
   },
   photoRound(){ openLive(photoRoundSheet); },
   verCheck(){ checkVersion(true); },
+  supplies(){ openLive(suppliesSheet); },
+  async copySupplies(){
+    const list = supplyList(); if (!list.length) return;
+    const text = 'Bunnings list for our plants:\n' + list.map(x => '- ' + x.name + (x.where ? ' (' + x.where + ')' : '')).join('\n');
+    await copyText(text);
+  },
   appReload(){
     // Load the page under a new address so neither the phone nor GitHub hands back the old copy
     const u = new URL(location.href); u.searchParams.set('v', String(Date.parse(VER.remote || '') || Date.now()));
@@ -2458,6 +2501,7 @@ function describePot(p, withLogs){
   lines.push(`  How much water each time: ${p.water_amount || 'not set'}${sa && sa.reason ? ` (the app suggests about ${fmtVol(sa.litres)} ${sa.when} because of ${sa.reason})` : ''}`);
   lines.push(`  Watering schedule: ${every(Number(p.water_summer))} in summer, ${every(Number(p.water_shoulder))} in spring/autumn, ${every(Number(p.water_winter))} in winter; learned adjustment +${Number(p.adjust_days) || 0} days (from "still moist" checks)`);
   if (p.care_note) lines.push(`  Pot note: ${p.care_note}`);
+  const feed = supplyFor(p); if (feed) lines.push(`  Feed we use: ${feed.name}`);
   plantsIn(p.id).forEach(x => {
     lines.push(`  PLANT "${plantLabel(x)}" (plant_id: ${x.id})`);
     lines.push(`    Species: ${x.species || 'unknown'}; ID status: ${x.id_status}${x.id_note ? ' (' + x.id_note + ')' : ''}; pet safety: ${x.dog_safety}`);
@@ -2483,6 +2527,7 @@ const CARD_FORMAT = `{"plant_card":1,
  "health":{"plant":"<plant common name, optional>","status":"thriving|ok|watch|sick","summary":"what you can see and the main thing to do, in one or two sentences"},
  "plants":[{"plant_id":"<existing plant_id to update, or leave out to add a new plant>","move_from":"<only to move an existing plant into this card's pot: the exact name of the pot it's in now; it's found by common_name and keeps its history>","common_name":"","variety":"","species":"","id_status":"claude","id_note":"how confident you are and why","dog_safety":"safe|caution|toxic|unknown","dog_note":"","care":{"light":"","water":"","feed":"","prune":"","watch":"","harvest":""}}],
  "tasks":[{"title":"","kind":"feed|prune|check|other","every_days":14,"months":[9,10,11,12,1,2,3],"detail":"","start_on":"<optional YYYY-MM-DD: when it's next due>","move_from":"<only to move an existing job here by its exact title: the name of the pot it's in now>"}],
+ "supplies":"<optional, only when changing which feeds we use: [{\"name\":\"full product name\",\"short\":\"short label\",\"scope\":\"balcony|indoor|all\",\"pots\":[\"<pot names, instead of scope>\"],\"how\":\"how to use it\",\"where\":\"Bunnings, about $X\"}]>",
  "suggestions":[{"title":"short optional improvement","detail":"why it helps and how","plant":"<plant common name, optional>","status":"<leave out for a new idea; done or dismissed to decide an existing one by its exact title>","move_from":"<only to move an existing idea here by its exact title>"}]}`;
 
 function buildPrompt(subject, purpose, extra){
@@ -2511,6 +2556,7 @@ function buildPrompt(subject, purpose, extra){
     scope.length ? scope.map(p => describePot(p, purpose !== 'identify')).join('\n\n') : '(no pots yet)',
     '',
     'Keep your advice practical and specific to Brisbane and to where each plant lives.',
+    supplyList().length ? 'We keep feeding simple with these, all from Bunnings: ' + supplyList().map(x => x.name + ' (' + scopeLabel(x).toLowerCase() + ')').join('; ') + '. Recommend these unless a plant genuinely needs something else.' : null,
     'If anything in the app should change, end your reply with one JSON code block: a single card, or an array of cards, in exactly this format, so I can paste it into the app. Use pot_id (or pot_name) for an existing pot, or new_pot for a new one. Include only fields that should change. Put optional improvements we might or might not do (repotting, moving it, propagating) in suggestions, not in care notes, and don\'t repeat suggestions already listed above:',
     '```json', CARD_FORMAT, '```'
   ].filter(x => x !== null).join('\n').replace(/\n{3,}/g, '\n\n');
@@ -2674,6 +2720,18 @@ function planImport(text){
           label:'Record a health check' + (potRef.id ? ' for ' + potById(potRef.id).name : '') + ': ' + HEALTH[st][0].toLowerCase() });
       }
     }
+    if (Array.isArray(card.supplies)){
+      const list = [];
+      card.supplies.forEach((x, k) => {
+        if (!x || typeof x !== 'object') return;
+        const name = sStr(x.name, 140); if (!name) return;
+        const ids = [];
+        (Array.isArray(x.pots) ? x.pots : []).forEach(n => { const p = potByName(n); if (p) ids.push(p.id); else ops.push({ type:'skip', label:'Skipped: there’s no pot called “' + n + '” for ' + name }); });
+        list.push(clean({ id:sStr(x.id, 40) || 'feed-' + (k + 1), name, short:sStr(x.short, 50), kind:sPick(x.kind, ['feed','other']) || 'feed',
+          scope:sPick(x.scope, ['balcony','indoor','all']) || (ids.length ? undefined : 'all'), pots:ids.length ? ids : undefined, how:sStr(x.how, 700), where:sStr(x.where, 80) }));
+      });
+      if (list.length) ops.push({ type:'supplies', list, label:'Set your feeds: ' + list.map(x => (x.short || x.name) + ' (' + scopeLabel(x).toLowerCase() + ')').join(', ') });
+    }
     (Array.isArray(card.suggestions) ? card.suggestions : []).forEach(sc => {
       const title = sStr(sc && sc.title, 160); if (!title) return;
       const decide = sPick(sc.status, ['done','dismissed']);
@@ -2722,6 +2780,7 @@ async function applyImport(plan){
       for (const x of S.suggestions.filter(x => x.plant_id === o.id)) await store.update('suggestions', x.id, { pot_id:pid });
     }
     else if (o.type === 'sugMove') await store.update('suggestions', o.id, { pot_id:potId(o.pot) });
+    else if (o.type === 'supplies'){ needDb(); await store.setSetting('supplies', { list:o.list }); S.settings.supplies = { list:o.list }; }
     else if (o.type === 'taskMove') await store.update('tasks', o.id, Object.assign({ pot_id:potId(o.pot) }, o.row));
     else if (o.type === 'sugDecide'){
       const x = S.suggestions.find(y => y.id === o.id); if (!x) continue;
