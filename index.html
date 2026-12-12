@@ -297,6 +297,7 @@ form.is-out [data-in],form.is-in [data-out]{display:none}
 .photo-due{display:flex;align-items:center;gap:12px;margin-top:10px;padding:12px 14px;border-radius:16px;background:var(--card);border:1px solid var(--line)}
 /* lists opened from the summary, and the photo round */
 .sh-sub{font-size:14px;line-height:1.45;color:var(--muted)}
+.linkbtn{background:none;border:0;padding:0;font:inherit;font-weight:700;color:var(--leaf-ink);text-decoration:underline;cursor:pointer}
 .sh-group{display:flex;align-items:center;gap:6px;width:100%;background:none;border:0;padding:0;font-family:var(--sc);font-weight:600;font-size:16px;letter-spacing:.05em;color:var(--brass-ink);margin:18px 0 6px 2px;text-align:left}
 button.sh-group{cursor:pointer;-webkit-tap-highlight-color:transparent}
 button.sh-group i{font-size:16px;margin-left:auto;color:var(--muted)}
@@ -391,6 +392,9 @@ const CFG = {
   lat: -27.3857, lon: 153.0306   // Chermside, for the live weather
 };
 const DEMO = new URLSearchParams(location.search).has('demo');
+// When this copy of the app was made. Changed every time a new index.html is made,
+// and compared with the copy on GitHub to tell whether the phone has the latest version.
+const APP_BUILD = '2026-12-12T19:28:00+10:00';
 
 /* ---------- small helpers ---------- */
 const $ = s => document.querySelector(s);
@@ -1027,7 +1031,7 @@ function todayView(){
     ${people.length ? `<div class="avs">${people.slice(0, 2).map(([id]) => avatar(id)).join('')}</div>` : ''}
     <div><div class="small muted">${WD_LONG[d.getDay()]}, ${d.getDate()} ${MON_LONG[d.getMonth()]}</div><div class="hn">${names || esc(greeting())}</div></div></div>
     <h1 class="ask">What needs <em>tending</em> today?</h1>`;
-  h += updateNotice();
+  h += updateNotice() + newVersionBanner();
   if (!ps.length) return h + setupEmpty();
   const w = wxNow();
   h += holidayCard();
@@ -1488,9 +1492,48 @@ function moreView(){
     </div>
     <h2>Home Screen</h2>
     <div class="card small">On iPhone, open this page in Safari, tap Share, then <b>Add to Home Screen</b>. It opens full screen like an app. Sign in once inside the Home Screen app; it keeps its own sign-in, separate from Safari.</div>
-    <p class="small muted" style="text-align:center;margin-top:18px">${store.mode === 'demo' ? 'Demo mode: nothing is saved.' : 'Synced live between your phones.'}</p>`;
+    <p class="small muted" style="text-align:center;margin-top:18px">${store.mode === 'demo' ? 'Demo mode: nothing is saved.' : 'Synced live between your phones.'}</p>
+    <p class="small muted" style="text-align:center;margin-top:6px;line-height:1.5" data-ver>${verLine()}</p>`;
 }
 
+
+/* ---------- app version ---------- */
+const VER = { remote:null, state:'idle', at:0 };
+const BUILD_RE = new RegExp("const APP_" + "BUILD = '([0-9T:+-]+)'");
+function fmtBuild(iso){ const d = new Date(iso); return isNaN(d) ? String(iso) : d.getDate() + ' ' + MON[d.getMonth()] + ' ' + d.getFullYear() + ', ' + fmtTime(d); }
+function verLine(){
+  const st = VER.state;
+  const status = st === 'newer' ? `A newer version (${esc(fmtBuild(VER.remote))}) is on GitHub. <button class="linkbtn" data-act="appReload">Reload now</button>`
+    : st === 'same' ? 'Up to date with GitHub.'
+    : st === 'older' ? 'GitHub is still serving an older copy. <button class="linkbtn" data-act="verCheck">Check again</button>'
+    : st === 'checking' ? 'Checking GitHub…'
+    : st === 'error' ? 'Couldn’t reach GitHub to compare. <button class="linkbtn" data-act="verCheck">Try again</button>' : '';
+  return `App version: ${esc(fmtBuild(APP_BUILD))}${status ? '<br>' + status : ''}`;
+}
+function paintVer(){ document.querySelectorAll('[data-ver]').forEach(e => { e.innerHTML = verLine(); }); }
+async function checkVersion(force){
+  if (VER.state === 'checking') return;
+  if (!force && VER.at && Date.now() - VER.at < 60e3) return;
+  const was = VER.state;
+  VER.state = 'checking'; VER.at = Date.now(); paintVer();
+  try {
+    // A fresh copy of index.html, past both the phone's cache and GitHub's
+    const u = new URL('index.html', location.href); u.search = '?check=' + Date.now();
+    const r = await fetch(u.toString(), { cache:'no-store' });
+    if (!r.ok) throw new Error('status ' + r.status);
+    const m = (await r.text()).match(BUILD_RE);
+    if (!m) throw new Error('no version stamp in the copy on GitHub');
+    VER.remote = m[1];
+    const a = Date.parse(APP_BUILD), b = Date.parse(m[1]);
+    VER.state = b > a ? 'newer' : b < a ? 'older' : 'same';
+  } catch (e) { console.warn('version check', e); VER.state = 'error'; }
+  paintVer();
+  // Today shows a banner when there's a newer version
+  if ((VER.state === 'newer') !== (was === 'newer') && S.loaded){ if ($('#sheet-wrap').hidden) render(); else pendingRender = true; }
+}
+function newVersionBanner(){
+  return VER.state === 'newer' ? `<div class="banner" style="margin-top:14px">${ic('refresh')}<div class="grow small">A new version of the app is ready.</div><button class="btn sm" data-act="appReload">Reload</button></div>` : '';
+}
 
 /* ---------- tracking: each pot's watering cycles ---------- */
 function intervalAt(pot, date){
@@ -1932,7 +1975,7 @@ async function logIt(row, msg){
   return r;
 }
 const A = {
-  tab(el){ if (sheetOpen()) closeSheet(true); S.tab = el.dataset.v; S.stack = []; render(); scrollTo(0, 0); if (S.tab === 'almanac') loadWxHistory(); },
+  tab(el){ if (sheetOpen()) closeSheet(true); S.tab = el.dataset.v; S.stack = []; render(); scrollTo(0, 0); if (S.tab === 'almanac') loadWxHistory(); if (S.tab === 'more') checkVersion(); },
   back(){ S.stack.pop(); render(); },
   openPot(el){ if (sheetOpen()) closeSheet(true); S.stack.push({ type:'pot', id:el.dataset.id }); render(); scrollTo(0, 0); },
   openPlant(el){ if (sheetOpen()) closeSheet(true); S.stack.push({ type:'plant', id:el.dataset.id }); render(); scrollTo(0, 0); },
@@ -2128,6 +2171,12 @@ const A = {
     openLive(k === 'water' ? () => waterSheet(ids) : k === 'jobs' ? () => jobsSheet(ids) : () => ideasSheet(ids));
   },
   photoRound(){ openLive(photoRoundSheet); },
+  verCheck(){ checkVersion(true); },
+  appReload(){
+    // Load the page under a new address so neither the phone nor GitHub hands back the old copy
+    const u = new URL(location.href); u.searchParams.set('v', String(Date.parse(VER.remote || '') || Date.now()));
+    location.replace(u.toString());
+  },
   photoLater(){
     const now = new Date(), today = startOfDay(now);
     const lastDay = startOfDay(new Date(now.getFullYear(), now.getMonth() + 1, 0));
@@ -2746,7 +2795,7 @@ async function load(){
     render();
     if (!subscribed){ subscribed = true; store.subscribe(() => { clearTimeout(reloadTimer); reloadTimer = setTimeout(quietReload, 500); }); }
     if (!S.profiles[S.user.id] || !S.profiles[S.user.id].display_name) nameSheet(true);
-    loadWeather(); loadWxHistory();
+    loadWeather(); loadWxHistory(); checkVersion(true);
   } catch (e) {
     clearTimeout(loadTimer); console.error(e);
     if (!S.loaded){ S.loadError = e.message && !/fetch/i.test(e.message) ? e.message : 'No connection. Check you’re online and try again.'; render(); }
@@ -2765,7 +2814,7 @@ async function quietReload(){
 }
 let pendingRender = false;
 new MutationObserver(() => { if ($('#sheet-wrap').hidden && pendingRender){ pendingRender = false; render(); } }).observe($('#sheet-wrap'), { attributes:true, attributeFilter:['hidden'] });
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible'){ quietReload(); if (S.loaded) loadWeather(); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible'){ quietReload(); if (S.loaded){ loadWeather(); checkVersion(); } } });
 let lastDay = new Date().toDateString();
 setInterval(() => { const d = new Date().toDateString(); if (d !== lastDay){ lastDay = d; if ($('#sheet-wrap').hidden) render(); } }, 60000);
 
