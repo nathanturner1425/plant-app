@@ -299,12 +299,16 @@ form.is-out [data-in],form.is-in [data-out]{display:none}
 .sh-sub{font-size:14px;line-height:1.45;color:var(--muted)}
 .tag.nohole{padding-left:16px}
 .tag.nohole::before{display:none}
-.amt-pick{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:16px}
-.amt-pick .btn.circle{width:52px;height:52px;font-size:22px;flex:none}
-.amt-in{display:flex;align-items:baseline;gap:6px;padding:6px 16px;border:1px solid var(--line);border-radius:18px;background:var(--card)}
-.amt-in input{width:110px;border:0;background:none;font-family:var(--serif);font-weight:700;font-size:44px;line-height:1.1;text-align:center;color:var(--ink);padding:0}
-.amt-in input:focus{outline:none}
-.amt-in span{font-family:var(--serif);font-size:24px;font-weight:700;color:var(--muted)}
+.wheel{position:relative;height:220px;margin:14px auto 0;max-width:300px;border-radius:20px;background:var(--card);border:1px solid var(--line);overflow:hidden}
+.wheel-sc{position:relative;height:100%;overflow-y:scroll;scroll-snap-type:y mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
+  -webkit-mask-image:linear-gradient(transparent,#000 32%,#000 68%,transparent);mask-image:linear-gradient(transparent,#000 32%,#000 68%,transparent)}
+.wheel-sc::-webkit-scrollbar{display:none}
+.wheel-sc:focus-visible{outline:2px solid var(--moss);outline-offset:-2px}
+.wheel-pad{height:88px}
+.wheel-it{height:44px;line-height:44px;scroll-snap-align:center;text-align:center;padding-right:40px;font-family:var(--serif);font-weight:600;font-size:24px;color:var(--muted);cursor:pointer;font-variant-numeric:lining-nums tabular-nums;transition:font-size .12s,color .12s}
+.wheel-it.on{font-size:34px;font-weight:700;color:var(--ink)}
+.wheel-band{position:absolute;left:10px;right:10px;top:88px;height:44px;border-radius:12px;background:var(--leaf);pointer-events:none}
+.wheel-u{position:absolute;right:28px;top:88px;height:44px;line-height:46px;font-family:var(--serif);font-size:22px;font-weight:700;color:var(--leaf-ink);pointer-events:none}
 .amt-chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:12px}
 .seg.three{grid-template-columns:repeat(3,1fr)}
 .feedline{display:flex;align-items:center;gap:5px;font-size:12.5px;font-weight:700;color:var(--leaf-ink);margin-top:3px}
@@ -405,7 +409,7 @@ const CFG = {
 const DEMO = new URLSearchParams(location.search).has('demo');
 // When this copy of the app was made. Changed every time a new index.html is made,
 // and compared with the copy on GitHub to tell whether the phone has the latest version.
-const APP_BUILD = '2026-12-13T09:29:00+10:00';
+const APP_BUILD = '2026-12-13T09:45:00+10:00';
 
 /* ---------- small helpers ---------- */
 const $ = s => document.querySelector(s);
@@ -875,27 +879,62 @@ function waterInfo(pot){
 const noDrain = p => /can.?t drain|no drainage/i.test((p && p.water_amount) || '');
 const DRAIN = { little:'a little ran out', lots:'lots ran out', none:'none ran out' };
 const drainOf = l => l && typeof l.status === 'string' && l.status.startsWith('drain:') ? l.status.slice(6) : '';
-const fmtL = n => { const v = Math.round(Number(n) * 100) / 100; return v < 1 ? Math.round(v * 1000) + ' mL' : String(v) + ' L'; };
+// Amounts are stored in litres but always shown in millilitres, e.g. "3,500 mL"
+const mlText = ml => Math.round(ml).toLocaleString('en-AU') + ' mL';
+const fmtL = n => mlText(Math.round(Number(n) * 1000 / 10) * 10);
 const givenOf = l => l && l.kind === 'water' && Number(l.qty) > 0 ? Number(l.qty) : null;
 function lastGiven(p){ const l = S.logs.find(x => x.kind === 'water' && x.pot_id === p.id && givenOf(x)); return l ? givenOf(l) : null; }
-const roundStep = v => v < 1 ? Math.round(v * 10) / 10 : Math.round(v * 4) / 4;
+// The wheel runs from 100 mL to 10 litres in 100 mL steps
+const WHEEL_MAX = 10000, WHEEL_STEP = 100, WHEEL_H = 44;
+const toWheel = litres => Math.min(WHEEL_MAX, Math.max(WHEEL_STEP, Math.round(litres * 1000 / WHEEL_STEP) * WHEEL_STEP));
+function wheelHtml(name, value, label){
+  const vals = []; for (let v = WHEEL_STEP; v <= WHEEL_MAX; v += WHEEL_STEP) vals.push(v);
+  return `<div class="wheel" data-wheel>
+    <div class="wheel-band" aria-hidden="true"></div>
+    <div class="wheel-sc" tabindex="0" role="listbox" aria-label="${esc(label)}">
+      <div class="wheel-pad"></div>${vals.map(v => `<div class="wheel-it" role="option" data-v="${v}">${v.toLocaleString('en-AU')}</div>`).join('')}<div class="wheel-pad"></div>
+    </div>
+    <span class="wheel-u" aria-hidden="true">mL</span>
+    <input type="hidden" name="${name}" value="${value}">
+  </div>`;
+}
+function wheelSet(w, ml, smooth){
+  const sc = w.querySelector('.wheel-sc'), k = Math.round(ml / WHEEL_STEP) - 1;
+  sc.scrollTo({ top:k * WHEEL_H, behavior:smooth ? 'smooth' : 'auto' });
+  if (!smooth) wheelRead(w);
+}
+function wheelRead(w){
+  const sc = w.querySelector('.wheel-sc'), items = sc.querySelectorAll('.wheel-it');
+  const k = Math.min(items.length - 1, Math.max(0, Math.round(sc.scrollTop / WHEEL_H)));
+  items.forEach((it, j) => { it.classList.toggle('on', j === k); it.setAttribute('aria-selected', j === k ? 'true' : 'false'); });
+  w.querySelector('input').value = items[k].dataset.v;
+}
+function initWheels(root = document){
+  root.querySelectorAll('[data-wheel]').forEach(w => {
+    if (w.dataset.ready) return; w.dataset.ready = '1';
+    const sc = w.querySelector('.wheel-sc'); let raf = 0;
+    sc.addEventListener('scroll', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => wheelRead(w)); }, { passive:true });
+    sc.addEventListener('click', e => { const it = e.target.closest('.wheel-it'); if (it) wheelSet(w, Number(it.dataset.v), true); });
+    sc.addEventListener('keydown', e => {
+      if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+      e.preventDefault(); wheelSet(w, Number(w.querySelector('input').value) + (e.key === 'ArrowUp' ? -WHEEL_STEP : WHEEL_STEP), true);
+    });
+    wheelSet(w, Number(w.querySelector('input').value), false);
+  });
+}
 let waterBack = null;   // the list sheet to return to after the "how much" sheet
 function waterAmtSheet(p){
-  const sa = smartAmount(p), last = lastGiven(p);
-  const sug = sa ? roundStep(sa.litres) : null;
-  const def = last || sug || parseVol(p.water_amount) || 1;
+  const sa = smartAmount(p), last = lastGiven(p) ? toWheel(lastGiven(p)) : null;
+  const sug = sa ? toWheel(sa.litres) : null;
+  const def = last || sug || (parseVol(p.water_amount) ? toWheel(parseVol(p.water_amount)) : 1000);
   const chips = [];
   if (last) chips.push(['Same as last time', last]);
   if (sug && sug !== last) chips.push([sa.when === 'today' ? 'Suggested today' : 'Suggested', sug]);
   return `<h3>How much did ${esc(p.name)} get?</h3>
-    <p class="sh-sub">${sug ? `Suggested ${sa.when === 'today' ? 'today' : 'now'}: about ${fmtL(sug)}${sa.reason ? ', because of ' + esc(sa.reason) : ''}. ` : ''}${noDrain(p) ? 'It can’t drain yet, so only water when the top few centimetres are dry.' : 'Stop when it starts to drip out the bottom.'}</p>
+    <p class="sh-sub">${sug ? `Suggested ${sa.when === 'today' ? 'today' : 'now'}: about ${mlText(sug)}${sa.reason ? ', because of ' + esc(sa.reason) : ''}. ` : ''}${noDrain(p) ? 'It can’t drain yet, so only water when the top few centimetres are dry.' : 'Stop when it starts to drip out the bottom.'}</p>
     <form data-form="waterAmt"><input type="hidden" name="pot" value="${p.id}">
-      <div class="amt-pick">
-        <button type="button" class="btn circle" data-act="amtStep" data-d="-1" aria-label="Less">${ic('minus')}</button>
-        <label class="amt-in"><input name="litres" type="number" inputmode="decimal" step="any" min="0" max="50" value="${def}" aria-label="Litres given"><span>L</span></label>
-        <button type="button" class="btn circle" data-act="amtStep" data-d="1" aria-label="More">${ic('plus')}</button>
-      </div>
-      ${chips.length ? `<div class="amt-chips">${chips.map(([l, v]) => `<button type="button" class="chip" data-act="amtSet" data-v="${v}">${l} · ${fmtL(v)}</button>`).join('')}</div>` : ''}
+      ${wheelHtml('ml', def, 'Millilitres given')}
+      ${chips.length ? `<div class="amt-chips">${chips.map(([l, v]) => `<button type="button" class="chip" data-act="amtSet" data-v="${v}">${l} · ${mlText(v)}</button>`).join('')}</div>` : ''}
       ${noDrain(p) || !dbHas(3) ? '' : `<div class="flabel">Did water run out the bottom? (optional)</div>
         <div class="seg three">${[['little','A little'],['lots','Lots'],['none','None']].map(([k, l]) => `<label><input type="radio" name="drain" value="${k}"><span>${l}</span></label>`).join('')}</div>`}
       <p class="err" data-err></p>
@@ -909,7 +948,7 @@ function parseVol(t){
   const n = Number(m[1].replace(',', '.'));
   return /^m/i.test(m[2]) ? n / 1000 : n;
 }
-const fmtVol = l => l >= 1 ? (Math.round(l * 4) / 4).toString().replace(/\.0+$/, '') + ' L' : Math.max(50, Math.round(l * 20) * 50) + ' mL';
+const fmtVol = l => { const ml = l * 1000; return mlText(ml < 1000 ? Math.max(50, Math.round(ml / 50) * 50) : Math.round(ml / 100) * 100); };
 // Balcony pots: the saved amount is for a typical summer gap. Scale it by how much water the pot has
 // actually lost to evaporation since its last watering (forecast for the days still to come), so hot,
 // drying spells and longer gaps ask for more, and mild spells for less.
@@ -2100,16 +2139,10 @@ const A = {
   filter(el){ S.filter = el.dataset.v; render(); },
   async water(el){
     const p = potById(el.dataset.id); if (!p) return;
-    if (p.outdoor){ waterBack = LIVE; openSheet(waterAmtSheet(p)); return; }
+    if (p.outdoor){ waterBack = LIVE; openSheet(waterAmtSheet(p)); initWheels($('#sheet')); return; }
     await logIt({ kind:'water', pot_id:p.id }, 'Watered ' + p.name);
   },
-  amtStep(el){
-    const i = el.closest('form').elements.litres, d = Number(el.dataset.d);
-    let v = Number(String(i.value).replace(',', '.')) || 0;
-    const st = (d < 0 ? v <= 1 : v < 1) ? 0.1 : 0.25;
-    i.value = Math.max(0, Math.round((v + d * st) * 100) / 100);
-  },
-  amtSet(el){ el.closest('form').elements.litres.value = el.dataset.v; },
+  amtSet(el){ wheelSet(el.closest('form').querySelector('[data-wheel]'), Number(el.dataset.v), true); },
   amtCancel(){ const back = waterBack; waterBack = null; closeSheet(true); if (back) openLive(back); },
   async moist(el){
     const p = potById(el.dataset.id);
@@ -2140,7 +2173,9 @@ const A = {
         <div class="flabel">Day</div>
         <div class="daychips">${days.map(([d, l]) => `<button type="button" class="chip${d === days[1][0] ? ' on' : ''}" data-act="pickDay" data-d="${d}">${l}</button>`).join('')}</div>
         <label class="f">Or pick a date<input type="date" name="date" required value="${days[1][0]}" max="${days[0][0]}" min="${isoDay(addDays(now, -365))}"></label>
-        ${p.outdoor ? `<label class="f">How much, in litres (optional)<input name="litres" type="number" inputmode="decimal" step="any" min="0" max="50" value="${lastGiven(p) || ''}" placeholder="For example 1.5"></label>` : ''}
+        ${p.outdoor ? (() => { const lg = lastGiven(p) ? toWheel(lastGiven(p)) : 0, o = ['<option value="">Not sure</option>'];
+          for (let v = WHEEL_STEP; v <= WHEEL_MAX; v += WHEEL_STEP) o.push(`<option value="${v}"${v === lg ? ' selected' : ''}>${mlText(v)}</option>`);
+          return `<label class="f">How much? (optional)<select name="ml">${o.join('')}</select></label>`; })() : ''}
         ${people.length > 1 ? `<div class="flabel">Who watered it?</div><div class="seg">${people.map(([id], k) => `<label><input type="radio" name="by" value="${id}"${k === 0 ? ' checked' : ''}><span>${esc(firstName(id))}</span></label>`).join('')}</div>` : ''}
         <p class="err" data-err></p>
         <div class="sheet-acts"><button type="button" class="btn" data-act="closeSheet">Cancel</button><button class="btn primary" type="submit">${ic('droplet')}Save</button></div>
@@ -2421,8 +2456,8 @@ async function copyText(t){
 const F = {
   async waterAmt(fd){
     const p = potById(fd.get('pot')); if (!p){ closeSheet(); return; }
-    const raw = String(fd.get('litres') || '').trim().replace(',', '.'), q = raw === '' ? 0 : Number(raw);
-    if (!(q >= 0) || q > 50) throw new Error('Enter the amount in litres, for example 1.5.');
+    const ml = Number(fd.get('ml')), q = ml / 1000;
+    if (!(ml >= WHEEL_STEP) || ml > WHEEL_MAX) throw new Error('Pick an amount on the wheel.');
     const row = { kind:'water', pot_id:p.id };
     if (q > 0){ row.qty = Math.round(q * 1000) / 1000; row.unit = 'L'; }
     const dr = fd.get('drain'); if (dr && DRAIN[dr] && dbHas(3)) row.status = 'drain:' + dr;
@@ -2452,8 +2487,8 @@ const F = {
     else if (at > now) throw new Error('That date is in the future.');
     else if (at < addDays(now, -366)) throw new Error('Pick a date in the last year.');
     const row = { kind:'water', pot_id:p.id, created_at:at.toISOString(), note:'Added later' };
-    const lq = Number(String(fd.get('litres') || '').replace(',', '.'));
-    if (lq > 0 && lq <= 50){ row.qty = Math.round(lq * 1000) / 1000; row.unit = 'L'; }
+    const pm = Number(fd.get('ml'));
+    if (pm >= WHEEL_STEP && pm <= WHEEL_MAX){ row.qty = pm / 1000; row.unit = 'L'; }
     if (fd.get('by')) row.created_by = fd.get('by');
     const [r] = await store.insert('logs', row);
     S.logs.push(r); S.logs.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
