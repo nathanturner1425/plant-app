@@ -300,15 +300,17 @@ form.is-out [data-in],form.is-in [data-out]{display:none}
 .rh-n{font-family:var(--serif);font-weight:700;font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rh-s{font-size:12px;color:var(--muted);white-space:nowrap}
 .strip{position:relative;height:22px;border-radius:11px;background:var(--chip);margin-top:6px}
-.strip .win,.rh-legend .win{position:absolute;top:2px;bottom:2px;width:calc(100% / 30);transform:translateX(-50%);border-radius:5px;background:#CCD5C6}
+.strip .fut{position:absolute;top:0;bottom:0;right:0;border-radius:0 11px 11px 0;background:repeating-linear-gradient(135deg,rgba(255,255,255,.55) 0 4px,transparent 4px 8px)}
+.strip .win,.rh-legend .win{position:absolute;top:2px;bottom:2px;width:calc(100% / 31);transform:translateX(-50%);border-radius:5px;background:#CCD5C6}
 .strip .win.late,.strip .win.overdue{background:#EBC4AF}
-.strip .win.open{background:transparent;box-shadow:inset 0 0 0 1.5px #A9B6A3}
+.strip .win.open,.rh-legend .win.open{background:var(--card);box-shadow:inset 0 0 0 1.5px #8FA08A}
 .strip .dot,.rh-legend .dot{position:absolute;top:50%;width:11px;height:11px;margin-top:-5.5px;transform:translateX(-50%);border-radius:50%;background:var(--moss)}
 .strip .dot.late,.rh-legend .dot.late{background:#C77A2E}
 .strip .dot.moist,.rh-legend .dot.moist{background:var(--card);box-shadow:inset 0 0 0 2px var(--moss)}
 .strip .dot.rain,.rh-legend .dot.rain{background:#5B8FA3;width:8px;height:8px;margin-top:-4px}
-.strip .today{position:absolute;right:calc(100% / 60);top:-3px;bottom:-3px;width:2px;transform:translateX(50%);background:var(--brass);border-radius:1px}
-.rh-axis{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:6px}
+.strip .today{position:absolute;top:-3px;bottom:-3px;width:2px;transform:translateX(-50%);background:var(--brass);border-radius:1px}
+.rh-axis{position:relative;display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:6px}
+.rh-axis .now{position:absolute;transform:translateX(-50%);font-weight:700;color:var(--brass-ink)}
 .rh-legend i.lg{position:relative;display:inline-block;top:auto;margin:0;transform:none;flex:none}
 .rh-legend i.lg.win{width:10px;height:14px;border-radius:3px}
 .rh-legend i.lg.dot{width:10px;height:10px}
@@ -1342,17 +1344,30 @@ function scoreCycles(cs){
   const on = cs.filter(c => c.status === 'ontime').length, bad = cs.filter(c => c.status === 'late' || c.status === 'overdue').length;
   return on + bad ? { pct:Math.round(on / (on + bad) * 100), on, n:on + bad } : null;
 }
+// The strip shows the last 20 days and the next 10, with today in between
+const RH_PAST = 20, RH_FUTURE = 10, RH_DAYS = RH_PAST + 1 + RH_FUTURE;
+const rhPct = n => (n / RH_DAYS * 100).toFixed(3) + '%';
 function rhythmRow(p){
-  const today = startOfDay(new Date()), start = addDays(today, -29);
+  const today = startOfDay(new Date()), start = addDays(today, -RH_PAST), end = addDays(today, RH_FUTURE);
   const { ev, cycles } = potHistory(p);
-  const pos = d => ((dayDiff(start, d) + 0.5) / 30 * 100).toFixed(2) + '%';
-  const inWin = d => d >= start && d <= today;
-  const sc = scoreCycles(cycles.filter(c => inWin(c.due)));
-  const wins = cycles.filter(c => inWin(c.due)).map(c => `<i class="win ${c.status}" style="left:${pos(c.due)}"></i>`).join('');
-  const dots = ev.filter(e => inWin(e.day)).map(e => `<i class="dot ${e.kind}${e.late ? ' late' : ''}" style="left:${pos(e.day)}"></i>`).join('');
+  const pos = d => rhPct(dayDiff(start, d) + 0.5);
+  const past = d => d >= start && d <= today;
+  const done = cycles.filter(c => past(c.due) && (c.status === 'ontime' || c.status === 'late'));
+  // What's open now and coming up comes from the live schedule, so it includes the weather and "still moist" checks
+  const info = waterInfo(p), next = addDays(today, info.left), up = [];
+  if (info.left < 0) up.push([next, 'overdue']);
+  else if (info.left === 0 && !info.handledToday) up.push([today, 'open']);
+  for (let d = info.left > 0 ? next : addDays(today, intervalFor(p)); d <= end; d = addDays(d, intervalAt(p, d))) if (d > today) up.push([d, 'open']);
+  const sc = scoreCycles(cycles.filter(c => past(c.due) && c.status !== 'open'));
+  const w = rhPct(1);
+  const wins = done.map(c => `<i class="win ${c.status}" style="left:${pos(c.due)};width:${w}"></i>`).join('')
+    + up.map(([d, st]) => `<i class="win ${st}" style="left:${pos(d)};width:${w}"></i>`).join('');
+  const dots = ev.filter(e => past(e.day)).map(e => `<i class="dot ${e.kind}${e.late ? ' late' : ''}" style="left:${pos(e.day)}"></i>`).join('');
+  const nUp = up.filter(([d]) => d > today).length;
   return `<div class="rh tap" data-act="openPot" data-id="${p.id}">
     <div class="rh-h"><span class="rh-n">${esc(p.name)}</span><span class="rh-s">${every(intervalFor(p))}${sc ? ' · ' + sc.pct + '% on time' : ''}</span></div>
-    <div class="strip" role="img" aria-label="${esc(p.name)}: ${ev.filter(e => inWin(e.day) && e.kind !== 'moist').length} waterings in the last 30 days${sc ? ', ' + sc.pct + ' percent on time' : ''}">${wins}${dots}<i class="today"></i></div>
+    <div class="strip" role="img" aria-label="${esc(p.name)}: ${ev.filter(e => past(e.day) && e.kind !== 'moist').length} waterings in the last ${RH_PAST} days${sc ? ', ' + sc.pct + ' percent on time' : ''}; due ${plural(nUp, 'more time')} in the next ${RH_FUTURE} days">
+      <i class="fut" style="left:${rhPct(RH_PAST + 1)}"></i>${wins}${dots}<i class="today" style="left:${pos(today)}"></i></div>
   </div>`;
 }
 
@@ -1535,10 +1550,10 @@ function almanacView(){
   h += `<div class="mswitch"><button class="btn circle" data-act="almMonth" data-d="-1" aria-label="Previous month"${key <= oldest ? ' disabled' : ''}>${ic('chevron-left')}</button><span>${esc(keyLabel(key))}</span><button class="btn circle" data-act="almMonth" data-d="1" aria-label="Next month"${key >= nowKey ? ' disabled' : ''}>${ic('chevron-right')}</button></div>`;
   h += recapCard(key);
   h += thenNowSection();
-  h += `<h2>Each pot’s rhythm</h2><p class="small muted" style="margin:-4px 0 10px">The last 30 days. Shaded days are when each pot was due.</p>
-    <div class="rh-legend"><span><i class="lg win"></i>Due</span><span><i class="lg dot"></i>Watered</span><span><i class="lg dot late"></i>Late</span><span><i class="lg dot moist"></i>Still moist</span><span><i class="lg dot rain"></i>Rain</span></div>`;
+  h += `<h2>Each pot’s rhythm</h2><p class="small muted" style="margin:-4px 0 10px">The last 20 days and the next 10. Shaded days are when each pot was due; outlined days are coming up.</p>
+    <div class="rh-legend"><span><i class="lg win"></i>Was due</span><span><i class="lg win open"></i>Coming up</span><span><i class="lg dot"></i>Watered</span><span><i class="lg dot late"></i>Late</span><span><i class="lg dot moist"></i>Still moist</span><span><i class="lg dot rain"></i>Rain</span></div>`;
   h += areaGroups().map(([area, g]) => `<div class="rh-area"><div class="rh-an">${esc(area)}</div><div class="list">${g.list.map(rhythmRow).join('')}</div></div>`).join('');
-  h += `<div class="rh-axis"><span>${fmtDay(addDays(new Date(), -29))}</span><span>Today</span></div>`;
+  h += `<div class="rh-axis"><span>${fmtDay(addDays(new Date(), -RH_PAST))}</span><span class="now" style="left:${rhPct(RH_PAST + 0.5)}">Today</span><span>${(d => d.getDate() + ' ' + MON[d.getMonth()])(addDays(new Date(), RH_FUTURE))}</span></div>`;
   h += calendarSection();
   return h;
 }
