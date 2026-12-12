@@ -299,6 +299,14 @@ form.is-out [data-in],form.is-in [data-out]{display:none}
 .sh-sub{font-size:14px;line-height:1.45;color:var(--muted)}
 .tag.nohole{padding-left:16px}
 .tag.nohole::before{display:none}
+.amt-pick{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:16px}
+.amt-pick .btn.circle{width:52px;height:52px;font-size:22px;flex:none}
+.amt-in{display:flex;align-items:baseline;gap:6px;padding:6px 16px;border:1px solid var(--line);border-radius:18px;background:var(--card)}
+.amt-in input{width:110px;border:0;background:none;font-family:var(--serif);font-weight:700;font-size:44px;line-height:1.1;text-align:center;color:var(--ink);padding:0}
+.amt-in input:focus{outline:none}
+.amt-in span{font-family:var(--serif);font-size:24px;font-weight:700;color:var(--muted)}
+.amt-chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:12px}
+.seg.three{grid-template-columns:repeat(3,1fr)}
 .feedline{display:flex;align-items:center;gap:5px;font-size:12.5px;font-weight:700;color:var(--leaf-ink);margin-top:3px}
 .linkbtn{background:none;border:0;padding:0;font:inherit;font-weight:700;color:var(--leaf-ink);text-decoration:underline;cursor:pointer}
 .sh-group{display:flex;align-items:center;gap:6px;width:100%;background:none;border:0;padding:0;font-family:var(--sc);font-weight:600;font-size:16px;letter-spacing:.05em;color:var(--brass-ink);margin:18px 0 6px 2px;text-align:left}
@@ -397,7 +405,7 @@ const CFG = {
 const DEMO = new URLSearchParams(location.search).has('demo');
 // When this copy of the app was made. Changed every time a new index.html is made,
 // and compared with the copy on GitHub to tell whether the phone has the latest version.
-const APP_BUILD = '2026-12-12T20:55:00+10:00';
+const APP_BUILD = '2026-12-13T09:29:00+10:00';
 
 /* ---------- small helpers ---------- */
 const $ = s => document.querySelector(s);
@@ -651,6 +659,16 @@ function wxRainPrompt(w, exposed){
     <div class="acts eq"><button class="btn primary sm" data-act="wxRainYes" data-t="${w.lastRainAt}" data-mm="${Math.round(w.rain24)}">${ic('check')}Count it</button><button class="btn sm" data-act="wxRainNo" data-t="${w.lastRainAt}">Not here</button></div>
   </div>`;
 }
+// The last week's weather, for health checks: heat, rain and how fast pots dried out
+function wxPastLine(){
+  if (!WX || !WX.d || !WX.d.daily) return null;
+  const dd = WX.d.daily, today = isoDay(new Date()), rows = [];
+  dd.time.forEach((t, k) => { if (t < today) rows.push({ t, max:dd.temperature_2m_max[k], rain:dd.precipitation_sum[k], et:dd.et0_fao_evapotranspiration ? dd.et0_fao_evapotranspiration[k] : null }); });
+  const wk = rows.slice(-7); if (!wk.length) return null;
+  const rain = wk.reduce((s, r) => s + (Number(r.rain) || 0), 0), ets = wk.map(r => r.et).filter(v => v != null);
+  return 'Last 7 days in Chermside: ' + wk.map(r => `${WD[new Date(r.t + 'T12:00:00').getDay()]} ${Math.round(r.max)}°C${Number(r.rain) >= 1 ? ' ' + Math.round(r.rain) + ' mm rain' : ''}`).join(', ')
+    + `; total rain ${Math.round(rain)} mm${ets.length ? '; evaporation averaged ' + (ets.reduce((a, b) => a + b, 0) / ets.length).toFixed(1) + ' mm a day (a typical Brisbane summer day is about 5)' : ''}.`;
+}
 function wxPromptLine(){
   const w = wxNow();
   if (!w) return null;
@@ -853,6 +871,38 @@ function waterInfo(pot){
   return { interval, gap, wxShift, lastW, lastM: moistAfter ? lastM : null, left, handledToday };
 }
 // "About 3 L" or "250 mL" -> litres
+// Water given is saved on the log in litres (qty, unit 'L'); what drained out goes in status as 'drain:little|lots|none'
+const noDrain = p => /can.?t drain|no drainage/i.test((p && p.water_amount) || '');
+const DRAIN = { little:'a little ran out', lots:'lots ran out', none:'none ran out' };
+const drainOf = l => l && typeof l.status === 'string' && l.status.startsWith('drain:') ? l.status.slice(6) : '';
+const fmtL = n => { const v = Math.round(Number(n) * 100) / 100; return v < 1 ? Math.round(v * 1000) + ' mL' : String(v) + ' L'; };
+const givenOf = l => l && l.kind === 'water' && Number(l.qty) > 0 ? Number(l.qty) : null;
+function lastGiven(p){ const l = S.logs.find(x => x.kind === 'water' && x.pot_id === p.id && givenOf(x)); return l ? givenOf(l) : null; }
+const roundStep = v => v < 1 ? Math.round(v * 10) / 10 : Math.round(v * 4) / 4;
+let waterBack = null;   // the list sheet to return to after the "how much" sheet
+function waterAmtSheet(p){
+  const sa = smartAmount(p), last = lastGiven(p);
+  const sug = sa ? roundStep(sa.litres) : null;
+  const def = last || sug || parseVol(p.water_amount) || 1;
+  const chips = [];
+  if (last) chips.push(['Same as last time', last]);
+  if (sug && sug !== last) chips.push([sa.when === 'today' ? 'Suggested today' : 'Suggested', sug]);
+  return `<h3>How much did ${esc(p.name)} get?</h3>
+    <p class="sh-sub">${sug ? `Suggested ${sa.when === 'today' ? 'today' : 'now'}: about ${fmtL(sug)}${sa.reason ? ', because of ' + esc(sa.reason) : ''}. ` : ''}${noDrain(p) ? 'It can’t drain yet, so only water when the top few centimetres are dry.' : 'Stop when it starts to drip out the bottom.'}</p>
+    <form data-form="waterAmt"><input type="hidden" name="pot" value="${p.id}">
+      <div class="amt-pick">
+        <button type="button" class="btn circle" data-act="amtStep" data-d="-1" aria-label="Less">${ic('minus')}</button>
+        <label class="amt-in"><input name="litres" type="number" inputmode="decimal" step="any" min="0" max="50" value="${def}" aria-label="Litres given"><span>L</span></label>
+        <button type="button" class="btn circle" data-act="amtStep" data-d="1" aria-label="More">${ic('plus')}</button>
+      </div>
+      ${chips.length ? `<div class="amt-chips">${chips.map(([l, v]) => `<button type="button" class="chip" data-act="amtSet" data-v="${v}">${l} · ${fmtL(v)}</button>`).join('')}</div>` : ''}
+      ${noDrain(p) || !dbHas(3) ? '' : `<div class="flabel">Did water run out the bottom? (optional)</div>
+        <div class="seg three">${[['little','A little'],['lots','Lots'],['none','None']].map(([k, l]) => `<label><input type="radio" name="drain" value="${k}"><span>${l}</span></label>`).join('')}</div>`}
+      <p class="err" data-err></p>
+      <div class="sheet-acts"><button type="button" class="btn" data-act="amtCancel">Cancel</button><button class="btn primary" type="submit">${ic('droplet')}Save</button></div>
+    </form>`;
+}
+
 function parseVol(t){
   const m = String(t || '').match(/(\d+(?:[.,]\d+)?)\s*(ml|millilitres?|milliliters?|l|litres?|liters?)\b/i);
   if (!m) return null;
@@ -876,7 +926,7 @@ function smartAmount(pot, info = waterInfo(pot)){
   if (!et || !from || to < from) return { litres:base, base, factor:1, next, when, reason:'' };
   let sum = 0, days = 0;
   for (let d = from; d <= to; d = addDays(d, 1)){ const v = et[isoDay(d)]; sum += v != null ? v : ET_BASE[season(d.getMonth() + 1)]; days++; }
-  const factor = Math.min(2, Math.max(0.5, sum / E0)), avg = sum / days;
+  const factor = Math.min(noDrain(pot) ? 1 : 1.5, Math.max(0.5, sum / E0)), avg = sum / days;
   const reason = factor >= 1.2 ? (avg >= ET_BASE.summer * 1.1 ? 'hot, drying weather' : 'a longer gap than usual')
     : factor <= 0.8 ? (avg <= ET_BASE.summer * 0.9 ? 'milder weather' : 'a shorter gap than usual') : '';
   return { litres:base * factor, base, factor, next, when, reason };
@@ -981,7 +1031,7 @@ function waterStatus(p, i){
   if (i.handledToday){
     const l = i.lastM && (!i.lastW || i.lastM.created_at > i.lastW.created_at) ? i.lastM : i.lastW;
     const what = l.kind === 'rain' ? 'Rain' : l.kind === 'moist' ? 'Checked, still moist' : 'Watered';
-    return `<span style="color:var(--leaf-ink);font-weight:600">${what} today</span>${l.kind === 'rain' ? '' : ' · ' + esc(who(l.created_by))}`;
+    return `<span style="color:var(--leaf-ink);font-weight:600">${what} today</span>${l.kind === 'rain' ? '' : ' · ' + esc(who(l.created_by))}${givenOf(l) ? ' · ' + fmtL(givenOf(l)) : ''}`;
   }
   if (i.left <= 0) return `<span style="color:var(--terra);font-weight:600">${fmtDue(i.left)}</span>${i.wxShift < 0 ? ' · warm spell' : ''} · ${i.lastW ? 'last ' + fmtWhen(i.lastW.created_at) + (i.lastW.kind === 'rain' ? ' (rain)' : ' by ' + esc(who(i.lastW.created_by))) : 'not logged yet'}`;
   return 'Water ' + (i.left === 1 ? 'tomorrow' : dueOn(i.left)) + (i.lastW ? ' · last ' + fmtDayL(i.lastW.created_at) : '');
@@ -1013,6 +1063,7 @@ function updateNotice(){
   return `<div class="notice">${ic('alert-triangle')} Finish the update: in Supabase’s SQL Editor, run ${f}. Until then, some new features won’t save.</div>`;
 }
 const needDb = () => { if (S.needsUpdate) throw new Error('Run the latest Supabase update first (see the yellow note on the More tab).'); };
+const dbHas = v => !S.needsUpdate || S.needsUpdate > v;
 
 const CHEV = ic('chevron-right', ' style="color:var(--muted);font-size:20px;flex:none"');
 const WORDS = ['No','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Eleven','Twelve'];
@@ -1212,7 +1263,7 @@ function photoRoundSheet(){
   const { key, ps, done } = photoMonth();
   const mn = MON_LONG[new Date().getMonth()], pct = ps.length ? Math.round(done.size / ps.length * 100) : 0;
   let h = `<h3>${mn} photo round</h3>
-    <p class="sh-sub">Stand where you took the last one and match the angle, so the slider lines up. The small picture is each pot’s last photo.</p>
+    <p class="sh-sub">Stand where you took the last one and match the angle, so the slider lines up. The small picture is each pot’s last photo. Tap Check on any you’d like Claude to look over.</p>
     <div style="display:flex;align-items:center;gap:10px;margin-top:12px"><div class="pbar" style="flex:1"><div style="width:${pct}%"></div></div><span class="small muted" style="flex:none">${done.size} of ${ps.length}</span></div>`;
   if (ps.length && done.size === ps.length) h += `<div class="sh-empty">${ic('confetti')}<div>All done for ${mn}. Have a look at Then and now in the Almanac.</div></div>`;
   h += byArea(ps, p => p).map(([area, list]) => `<div class="sh-group">${esc(area)}</div><div class="list">${list.map(p => {
@@ -1221,7 +1272,7 @@ function photoRoundSheet(){
     const sub = now ? `Done ${fmtDayL(now.created_at)} by ${esc(who(now.created_by))}` : prev ? `Last photo ${esc(keyLabel(monthKey(prev.created_at)))}` : 'First photo';
     return `<div class="item">${pic}
       <div class="grow"><div class="t">${esc(p.name)}</div><div class="s">${sub}</div></div>
-      ${now ? `<span class="pill done-pill">${ic('check')}Done</span>` : `<button class="btn primary sm" data-act="photo" data-pot="${p.id}">${ic('camera')}Photo</button>`}</div>`;
+      ${now ? `<button class="btn sm" data-act="health" data-pot="${p.id}">${ic('stethoscope')}Check</button>` : `<button class="btn primary sm" data-act="photo" data-pot="${p.id}">${ic('camera')}Photo</button>`}</div>`;
   }).join('')}</div>`).join('');
   if (done.size === ps.length) return h + `<div class="sheet-acts"><button class="btn" data-act="closeSheet">Close</button><button class="btn primary" data-act="tab" data-v="almanac">${ic('calendar-stats')}Open the Almanac</button></div>`;
   return h + sheetClose();
@@ -1331,12 +1382,12 @@ function potView(id){
       ${pills ? `<div class="chips">${pills}</div>` : ''}</div>
     <div class="stats3">
       <div class="st"><div class="k">Water every</div><div class="v">${plural(i.interval, 'day')}</div><div class="u">in ${seasonName().toLowerCase()}${Number(p.adjust_days) ? ', learned' : ''}</div></div>
-      <button class="st st-btn" data-act="lastWater" data-id="${p.id}" aria-label="Last watered: ${i.lastW ? esc(fmtDayL(i.lastW.created_at)) : 'not logged'}. Tap to add an earlier watering">${ic('pencil', ' class="st-ed"')}<div class="k">Last</div><div class="v">${i.lastW ? esc(cap(fmtDayL(i.lastW.created_at))) : '—'}</div><div class="u">${i.lastW ? (i.lastW.kind === 'rain' ? 'rain' : 'by ' + esc(firstName(i.lastW.created_by))) : 'tap to add'}</div></button>
+      <button class="st st-btn" data-act="lastWater" data-id="${p.id}" aria-label="Last watered: ${i.lastW ? esc(fmtDayL(i.lastW.created_at)) : 'not logged'}. Tap to add an earlier watering">${ic('pencil', ' class="st-ed"')}<div class="k">Last</div><div class="v">${i.lastW ? esc(cap(fmtDayL(i.lastW.created_at))) : '—'}</div><div class="u">${i.lastW ? (i.lastW.kind === 'rain' ? 'rain' : 'by ' + esc(firstName(i.lastW.created_by)) + (givenOf(i.lastW) ? ' · ' + fmtL(givenOf(i.lastW)) : '')) : 'tap to add'}</div></button>
       <div class="st ${next[2]}"><div class="k">Next</div><div class="v">${next[0]}</div><div class="u">${next[1]}</div></div>
     </div>
     ${i.wxShift ? `<div class="wxshift${i.wxShift > 0 ? ' mild' : ''}">${ic(i.wxShift < 0 ? 'sun' : 'cloud')}${i.wxShift < 0 ? 'Warm, drying weather: due ' + plural(-i.wxShift, 'day') + ' sooner than usual' : 'Mild weather: due ' + plural(i.wxShift, 'day') + ' later than usual'}</div>` : ''}
     ${p.water_amount ? (() => { const a = smartAmount(p, i);
-      return a ? `<div class="amt-card">${ic('droplet')}<div><b>How much ${a.when}</b><span>About ${fmtVol(a.litres)}</span><em>${a.reason ? 'Usual summer amount ' + fmtVol(a.base) + ', ' + (a.factor > 1 ? 'more' : 'less') + ' because of ' + a.reason + '. ' : ''}Water slowly until it starts to drain from the bottom.</em></div></div>`
+      return a ? `<div class="amt-card">${ic('droplet')}<div><b>How much ${a.when}</b><span>About ${fmtVol(a.litres)}</span><em>${a.reason ? 'Usual summer amount ' + fmtVol(a.base) + ', ' + (a.factor > 1 ? 'more' : 'less') + ' because of ' + a.reason + '. ' : ''}${noDrain(p) ? 'It can’t drain yet, so only water when the top few centimetres are dry.' : 'Water slowly until it starts to drain from the bottom.'}${lastGiven(p) ? ' Last time you gave ' + fmtL(lastGiven(p)) + '.' : ''}</em></div></div>`
         : `<div class="amt-card">${ic('droplet')}<div><b>How much each time</b><span>${esc(p.water_amount)}</span></div></div>`; })() : ''}
     <div class="acts eq" style="margin-top:14px">
       <button class="btn primary lg" data-act="water" data-id="${p.id}">${ic('droplet')}Watered</button>
@@ -1436,7 +1487,7 @@ function logTitle(l){
   const pot = potById(l.pot_id), pl = plantById(l.plant_id), task = S.tasks.find(t => t.id === l.task_id);
   const pn = pot ? pot.name : 'a pot';
   switch (l.kind){
-    case 'water': return 'Watered ' + pn;
+    case 'water': return 'Watered ' + pn + (givenOf(l) ? ' · ' + fmtL(givenOf(l)) : '') + (DRAIN[drainOf(l)] ? ', ' + DRAIN[drainOf(l)] : '');
     case 'moist': return 'Checked ' + pn + ': still moist';
     case 'rain': return 'Rain: balcony pots watered';
     case 'task': return (l.note === 'Skipped' ? 'Skipped: ' : '') + (task ? task.title : 'Job') + (pot ? ' · ' + pn : '');
@@ -1880,13 +1931,29 @@ async function finishHoliday(h){
 }
 
 /* ---------- health checks ---------- */
+// Quick questions that help Claude tell over- from under-watering, and feeding problems
+const HQ = {
+  where:[['old','Older, lower leaves'],['new','New growth'],['all','All over'],['none','No problems']],
+  soil:[['dry','Bone dry'],['damp','A bit damp'],['moist','Moist'],['wet','Wet or soggy']],
+  drains:[['little','A little'],['lots','Lots, straight away'],['slow','Slowly or none'],['unsure','Not sure']],
+  lately:['Moved or repotted','Hot spell','Heavy rain','Fed it','Missed waterings']
+};
+const qRadios = (name, opts) => `<div class="symp">${opts.map(([v, l]) => `<label><input type="radio" name="${name}" value="${v}"><span>${esc(l)}</span></label>`).join('')}</div>`;
+const qLabel = (name, v) => { const o = HQ[name].find(x => x[0] === v); return o ? o[1].toLowerCase() : ''; };
 const SYMPTOMS = ['New growth','Yellow leaves','Brown tips','Brown spots','Crispy edges','Drooping','Pale or faded','Leggy','Leaf drop','Pests','Mould on soil','Mushy stems'];
 const HEALTH = { thriving:['Thriving','leaf',''], ok:['Doing fine','leaf',''], watch:['Keep an eye on it','eye','amber'], sick:['Needs help','first-aid-kit','terra'], pending:['Waiting on Claude','hourglass','plain'] };
 const healthPill = st => { const x = HEALTH[st] || HEALTH.pending; return `<span class="pill ${x[2]}">${ic(x[1])}${x[0]}</span>`; };
+const VERDICT = { under:['too little','terra'], ok:['about right',''], over:['too much','terra'], unsure:['not sure yet','plain'] };
+function verdictOf(l){ const m = /^w:(\w*);f:(\w*)$/.exec((l && l.kind === 'health' && l.unit) || ''); return m ? { w:m[1], f:m[2] } : null; }
+function verdictPills(l){
+  const v = verdictOf(l); if (!v) return '';
+  const pill = (k, label) => VERDICT[k] ? `<span class="pill ${VERDICT[k][1]}">${label}: ${VERDICT[k][0]}</span>` : '';
+  return `<div class="chips" style="margin-top:8px">${pill(v.w, 'Watering')}${pill(v.f, 'Feeding')}</div>`;
+}
 function healthCard(l){
   const parts = String(l.note || '').split('\n\n'), noticed = parts[0].startsWith('Noticed:') ? parts.shift() : '';
   const pl = plantById(l.plant_id);
-  return `<div class="hc"><div class="row" style="justify-content:space-between">${healthPill(l.status)}<span class="small muted">${esc(fmtDay(l.created_at))}${pl ? ' · ' + esc(plantLabel(pl)) : ''}</span></div>
+  return `<div class="hc"><div class="row" style="justify-content:space-between">${healthPill(l.status)}<span class="small muted">${esc(fmtDay(l.created_at))}${pl ? ' · ' + esc(plantLabel(pl)) : ''}</span></div>${verdictPills(l)}
     ${parts.length ? `<p>${esc(parts.join('\n\n'))}</p>` : l.status === 'pending' ? `<p class="small muted">Send the message to Claude with a photo, then paste Claude’s card back in.</p>` : ''}
     ${noticed ? `<p class="small muted">${esc(noticed)}</p>` : ''}</div>`;
 }
@@ -1905,6 +1972,13 @@ function healthSheet(potId, plantId){
       ${pl.length > 1 ? `<label class="f">Which plant?<select name="plant"><option value="">The whole pot</option>${pl.map(x => `<option value="${x.id}"${x.id === plantId ? ' selected' : ''}>${esc(plantLabel(x))}</option>`).join('')}</select></label>` : `<input type="hidden" name="plant" value="${pl[0] ? pl[0].id : ''}">`}
       <p class="flabel">What can you see?</p>
       <div class="symp">${SYMPTOMS.map(s => `<label><input type="checkbox" name="sym" value="${esc(s)}"><span>${esc(s)}</span></label>`).join('')}</div>
+      <p class="flabel">Where are the problems?</p>
+      ${qRadios('where', HQ.where)}
+      <p class="flabel">Push a finger in: how does the mix feel 3 cm down?</p>
+      ${qRadios('soil', HQ.soil)}
+      ${!noDrain(p) ? `<p class="flabel">When you water it, what comes out the bottom?</p>${qRadios('drains', HQ.drains)}` : ''}
+      <p class="flabel">Anything in the last two weeks?</p>
+      <div class="symp">${HQ.lately.map(s => `<label><input type="checkbox" name="lately" value="${esc(s)}"><span>${esc(s)}</span></label>`).join('')}</div>
       <label class="f">Anything else? (optional)<textarea name="note" placeholder="Lower leaves started yellowing last week"></textarea></label>
       <button type="button" class="btn block" style="margin-top:12px" data-act="photo" data-pot="${p.id}"${plantId ? ` data-plant="${plantId}"` : ''}>${ic('camera')}<span data-photo-status>Take a photo for the journal</span></button>
       <p class="err" data-err></p>
@@ -1965,6 +2039,11 @@ async function compress(file){
 }
 
 let photoTarget = null;
+function offerCheck(potId, plantId){
+  const p = potById(potId); if (!p) return;
+  openSheet(`<h3>Photo saved</h3><p class="muted">Want Claude to check ${esc(plantId && plantById(plantId) ? plantLabel(plantById(plantId)) : p.name)} from it? It looks for signs of over- or under-watering, feeding problems and pests. The app asks a few quick questions first.</p>
+    <div class="sheet-acts"><button class="btn" data-act="closeSheet">Not now</button><button class="btn primary" data-act="health" data-pot="${p.id}"${plantId ? ` data-plant="${plantId}"` : ''}>${ic('stethoscope')}Check it</button></div>`);
+}
 function pickPhoto(potId, plantId){ photoTarget = { potId, plantId }; const f = $('#file'); f.value = ''; f.click(); }
 $('#file').addEventListener('change', async e => {
   const file = e.target.files && e.target.files[0];
@@ -1981,6 +2060,7 @@ $('#file').addEventListener('change', async e => {
     if (potId && !plantId){ const only = plantsIn(potId); if (only.length === 1 && !only[0].cover_photo) Object.assign(only[0], await store.update('plants', only[0].id, { cover_photo:path, cover_pos:null })); }
     render(); toast('Photo added');
     const ps = document.querySelector('#sheet [data-photo-status]'); if (ps) ps.textContent = 'Photo added. Take another?';
+    else if (potId && !LIVE && $('#sheet-wrap').hidden) offerCheck(potId, plantId);
   } catch (err) { console.error(err); toast(errMsg(err)); }
 });
 
@@ -2018,7 +2098,19 @@ const A = {
   closeSheet(){ closeSheet(); },
   reload(){ load(); },
   filter(el){ S.filter = el.dataset.v; render(); },
-  async water(el){ const p = potById(el.dataset.id); await logIt({ kind:'water', pot_id:p.id }, 'Watered ' + p.name); },
+  async water(el){
+    const p = potById(el.dataset.id); if (!p) return;
+    if (p.outdoor){ waterBack = LIVE; openSheet(waterAmtSheet(p)); return; }
+    await logIt({ kind:'water', pot_id:p.id }, 'Watered ' + p.name);
+  },
+  amtStep(el){
+    const i = el.closest('form').elements.litres, d = Number(el.dataset.d);
+    let v = Number(String(i.value).replace(',', '.')) || 0;
+    const st = (d < 0 ? v <= 1 : v < 1) ? 0.1 : 0.25;
+    i.value = Math.max(0, Math.round((v + d * st) * 100) / 100);
+  },
+  amtSet(el){ el.closest('form').elements.litres.value = el.dataset.v; },
+  amtCancel(){ const back = waterBack; waterBack = null; closeSheet(true); if (back) openLive(back); },
   async moist(el){
     const p = potById(el.dataset.id);
     await logIt({ kind:'moist', pot_id:p.id }, 'Got it. Check again tomorrow.');
@@ -2048,6 +2140,7 @@ const A = {
         <div class="flabel">Day</div>
         <div class="daychips">${days.map(([d, l]) => `<button type="button" class="chip${d === days[1][0] ? ' on' : ''}" data-act="pickDay" data-d="${d}">${l}</button>`).join('')}</div>
         <label class="f">Or pick a date<input type="date" name="date" required value="${days[1][0]}" max="${days[0][0]}" min="${isoDay(addDays(now, -365))}"></label>
+        ${p.outdoor ? `<label class="f">How much, in litres (optional)<input name="litres" type="number" inputmode="decimal" step="any" min="0" max="50" value="${lastGiven(p) || ''}" placeholder="For example 1.5"></label>` : ''}
         ${people.length > 1 ? `<div class="flabel">Who watered it?</div><div class="seg">${people.map(([id], k) => `<label><input type="radio" name="by" value="${id}"${k === 0 ? ' checked' : ''}><span>${esc(firstName(id))}</span></label>`).join('')}</div>` : ''}
         <p class="err" data-err></p>
         <div class="sheet-acts"><button type="button" class="btn" data-act="closeSheet">Cancel</button><button class="btn primary" type="submit">${ic('droplet')}Save</button></div>
@@ -2326,6 +2419,18 @@ async function copyText(t){
 
 /* ---------- forms ---------- */
 const F = {
+  async waterAmt(fd){
+    const p = potById(fd.get('pot')); if (!p){ closeSheet(); return; }
+    const raw = String(fd.get('litres') || '').trim().replace(',', '.'), q = raw === '' ? 0 : Number(raw);
+    if (!(q >= 0) || q > 50) throw new Error('Enter the amount in litres, for example 1.5.');
+    const row = { kind:'water', pot_id:p.id };
+    if (q > 0){ row.qty = Math.round(q * 1000) / 1000; row.unit = 'L'; }
+    const dr = fd.get('drain'); if (dr && DRAIN[dr] && dbHas(3)) row.status = 'drain:' + dr;
+    const back = waterBack; waterBack = null;
+    closeSheet(true);
+    await logIt(row, 'Watered ' + p.name + (q > 0 ? ' · ' + fmtL(q) : ''));
+    if (back) openLive(back);
+  },
   async signIn(fd, form){
     const err = $('#authErr'); err.textContent = '';
     const btn = form.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'Signing in…';
@@ -2347,6 +2452,8 @@ const F = {
     else if (at > now) throw new Error('That date is in the future.');
     else if (at < addDays(now, -366)) throw new Error('Pick a date in the last year.');
     const row = { kind:'water', pot_id:p.id, created_at:at.toISOString(), note:'Added later' };
+    const lq = Number(String(fd.get('litres') || '').replace(',', '.'));
+    if (lq > 0 && lq <= 50){ row.qty = Math.round(lq * 1000) / 1000; row.unit = 'L'; }
     if (fd.get('by')) row.created_by = fd.get('by');
     const [r] = await store.insert('logs', row);
     S.logs.push(r); S.logs.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
@@ -2365,7 +2472,14 @@ const F = {
   async health(fd){
     const pot = potById(fd.get('pot')); if (!pot) return;
     const plantId = fd.get('plant') || '', syms = fd.getAll('sym'), extra = (fd.get('note') || '').trim().slice(0, 600);
-    const noticed = (syms.length ? 'Noticed: ' + syms.join(', ').toLowerCase() + '.' : '') + (extra ? (syms.length ? ' ' : 'Noticed: ') + extra : '');
+    const ans = [];
+    if (fd.get('where')) ans.push('problems on ' + qLabel('where', fd.get('where')));
+    if (fd.get('soil')) ans.push('mix 3 cm down: ' + qLabel('soil', fd.get('soil')));
+    const DS = { little:'a little drains out when watered', lots:'lots drains out straight away when watered', slow:'it drains slowly or not at all', unsure:'not sure what drains out' };
+    if (DS[fd.get('drains')]) ans.push(DS[fd.get('drains')]);
+    if (fd.getAll('lately').length) ans.push('lately: ' + fd.getAll('lately').join(', ').toLowerCase());
+    const seen = (syms.length ? syms.join(', ').toLowerCase() + '. ' : '') + (ans.length ? cap(ans.join('; ')) + '. ' : '') + extra;
+    const noticed = seen.trim() ? 'Noticed: ' + seen.trim() : '';
     if (!S.needsUpdate){
       const [r] = await store.insert('logs', { kind:'health', pot_id:pot.id, plant_id:plantId || null, status:'pending', note:noticed });
       S.logs.unshift(r);
@@ -2515,7 +2629,16 @@ function describePot(p, withLogs){
   if (sd.length) lines.push('  Suggestions already decided: ' + sd.map(x => x.title + ' (' + (x.status === 'done' ? 'done' : 'not for us') + ')').join('; '));
   if (withLogs){
     const recent = S.logs.filter(l => (l.pot_id === p.id || (l.kind === 'rain' && !l.pot_id && rainCounts(p))) && dayDiff(l.created_at, new Date()) <= 28);
-    if (recent.length) lines.push('  Last 4 weeks: ' + recent.slice(0, 40).map(l => `${isoDay(l.created_at)} ${l.kind}${l.note && l.kind !== 'photo' ? ' "' + l.note.slice(0, 80) + '"' : ''}`).join('; '));
+    if (recent.length) lines.push('  Last 4 weeks: ' + recent.slice(0, 40).map(l => `${isoDay(l.created_at)} ${l.kind}${givenOf(l) ? ' ' + fmtL(givenOf(l)) : ''}${DRAIN[drainOf(l)] ? ' (' + DRAIN[drainOf(l)] + ')' : ''}${l.note && l.kind !== 'photo' ? ' "' + l.note.slice(0, 80) + '"' : ''}`).join('; '));
+    const ws = recent.filter(l => l.kind === 'water');
+    if (ws.length){
+      const amts = ws.map(givenOf).filter(Boolean), dr = {};
+      ws.forEach(l => { const d = drainOf(l); if (d) dr[d] = (dr[d] || 0) + 1; });
+      lines.push(`  Watering summary (4 weeks): ${plural(ws.length, 'watering')}${amts.length ? ', usually about ' + fmtL(amts.sort((a, b) => a - b)[Math.floor(amts.length / 2)]) + ' (range ' + fmtL(Math.min(...amts)) + '–' + fmtL(Math.max(...amts)) + ')' : ''}${Object.keys(dr).length ? '; drainage: ' + Object.entries(dr).map(([k, n]) => DRAIN[k] + ' ×' + n).join(', ') : ''}.`);
+    }
+    if (noDrain(p)) lines.push('  Note: this pot has no working drainage yet.');
+    const feeds = tasksIn(p.id).filter(t => t.kind === 'feed');
+    if (feeds.length) lines.push('  Feeding: ' + feeds.map(t => { const ti = taskInfo(t); return `${t.title} every ${t.every_days} days, last done ${ti.last ? isoDay(ti.last.created_at) : 'never (in the app)'}, next due ${ti.left <= 0 ? 'now' : 'in ' + plural(ti.left, 'day')}${ti.inSeason ? '' : ' (out of season)'}${t.detail ? ' ("' + t.detail.slice(0, 160) + '")' : ''}`; }).join('; ') + '.');
   }
   return lines.join('\n');
 }
@@ -2524,7 +2647,7 @@ const CARD_FORMAT = `{"plant_card":1,
  "pot_id":"<existing pot_id>", "pot_name":"<or an existing pot's exact name>",
  "new_pot":{"name":"","area":"Balcony, or a room such as Study","outdoor":false,"gets_rain":false,"spot":"","size_note":"","has_saucer":false,"water_summer":7,"water_shoulder":10,"water_winter":14,"water_amount":"About 250 mL indoors; for balcony pots a typical summer amount in litres, such as About 3 L, until it drains","care_note":""},
  "pot_update":{"name":"<only to rename>","water_summer":7,"water_amount":"","care_note":"","clear_cover":"true only if the pot's photo is out of date, so the next photo replaces it"},
- "health":{"plant":"<plant common name, optional>","status":"thriving|ok|watch|sick","summary":"what you can see and the main thing to do, in one or two sentences"},
+ "health":{"plant":"<plant common name, optional>","status":"thriving|ok|watch|sick","watering":"under|ok|over|unsure","feeding":"under|ok|over|unsure","summary":"what you can see and the main thing to do, in one or two sentences"},
  "plants":[{"plant_id":"<existing plant_id to update, or leave out to add a new plant>","move_from":"<only to move an existing plant into this card's pot: the exact name of the pot it's in now; it's found by common_name and keeps its history>","common_name":"","variety":"","species":"","id_status":"claude","id_note":"how confident you are and why","dog_safety":"safe|caution|toxic|unknown","dog_note":"","care":{"light":"","water":"","feed":"","prune":"","watch":"","harvest":""}}],
  "tasks":[{"title":"","kind":"feed|prune|check|other","every_days":14,"months":[9,10,11,12,1,2,3],"detail":"","start_on":"<optional YYYY-MM-DD: when it's next due>","move_from":"<only to move an existing job here by its exact title: the name of the pot it's in now>"}],
  "supplies":"<optional, only when changing which feeds we use: [{\"name\":\"full product name\",\"short\":\"short label\",\"scope\":\"balcony|indoor|all\",\"pots\":[\"<pot names, instead of scope>\"],\"how\":\"how to use it\",\"where\":\"Bunnings, about $X\"}]>",
@@ -2540,7 +2663,12 @@ function buildPrompt(subject, purpose, extra){
   else { const pl = plantById(subject.slice(6)); if (pl){ scope = [potById(pl.pot_id)].filter(Boolean); focus = 'the ' + plantLabel(pl) + ' (plant_id: ' + pl.id + ')'; } }
   const ask = {
     identify:`Please identify ${focus || 'the plant(s)'} in the attached photo(s). Tell me how confident you are, correct anything my app has wrong, and note anything the photos show about the spot (light, pot, drainage) that matters for care.`,
-    health:`Please do a health check on ${focus || 'this pot'} from the attached photo(s). Give a clear verdict (thriving, doing fine, keep an eye on it, or needs help), say what you can see, the most likely causes, and what to do now. In your card, include a "health" object with the verdict.`,
+    health:`Please do a health check on ${focus || 'this pot'} from the attached photo(s). I especially want to know whether we're over- or under-watering, and over- or under-feeding. Use the photo, my answers below, and the watering, feeding and weather history the app has recorded. Give me:
+1. An overall verdict (thriving, doing fine, keep an eye on it, or needs help) and what you can see.
+2. Watering: too little, about right or too much, how sure you are, and the signs that tell you.
+3. Feeding: too little, about right, too much, or too early to tell, with the signs.
+4. What to change now, in plain steps with amounts and timings.
+If the photo and history don't settle it, first ask me up to three short questions that would (for example how the mix feels further down, or where the yellowing starts), and give the card after I answer. In your card, include a "health" object with the verdicts.`,
     problem:`Something looks wrong with ${focus || 'this pot'}. Please look at the attached photo(s), tell me the most likely causes, how to tell them apart, and what to do now.`,
     review:`Please review how we're looking after ${focus || (scope.length > 1 ? 'these plants' : 'this pot')}: the watering schedule, feeding and jobs, given the season and what we've logged recently. Suggest any changes.`,
     add:`I want to add new plants. Please identify them from the attached photos and set up their care. Tell me which room or pot each one is in if the photos show it, otherwise ask.`
@@ -2548,6 +2676,7 @@ function buildPrompt(subject, purpose, extra){
   return [
     `I look after plants in ${CFG.place}. ${CFG.household} Today is ${when}.`,
     wxPromptLine(),
+    purpose === 'health' || purpose === 'review' ? wxPastLine() : null,
     '',
     ask,
     extra ? 'More detail: ' + extra : null,
@@ -2716,7 +2845,9 @@ function planImport(text){
       const st = sPick(card.health.status, ['thriving','ok','watch','sick']);
       if (st && potRef){
         const pid = card.health.plant_id && plantById(card.health.plant_id) ? card.health.plant_id : null;
+        const wv = sPick(card.health.watering, ['under','ok','over','unsure']), fv = sPick(card.health.feeding, ['under','ok','over','unsure']);
         ops.push({ type:'health', pot:potRef, plantId:pid, plantName:sStr(card.health.plant, 80) || '', status:st, summary:sStr(card.health.summary, 1500) || '',
+          verdict:(wv || fv) ? 'w:' + (wv || '') + ';f:' + (fv || '') : null,
           label:'Record a health check' + (potRef.id ? ' for ' + potById(potRef.id).name : '') + ': ' + HEALTH[st][0].toLowerCase() });
       }
     }
@@ -2796,8 +2927,8 @@ async function applyImport(plan){
     else if (o.type === 'health'){
       const pid = potId(o.pot), plantId = o.plantId || (o.plantName ? findPlant(pid, o.plantName) : null);
       const pend = S.logs.find(l => l.kind === 'health' && l.status === 'pending' && l.pot_id === pid && dayDiff(l.created_at, new Date()) <= 14);
-      if (pend) await store.update('logs', pend.id, { status:o.status, plant_id:plantId || pend.plant_id || null, note:(pend.note ? pend.note + '\n\n' : '') + o.summary });
-      else await store.insert('logs', { kind:'health', pot_id:pid, plant_id:plantId, status:o.status, note:o.summary });
+      if (pend) await store.update('logs', pend.id, { status:o.status, unit:o.verdict || null, plant_id:plantId || pend.plant_id || null, note:(pend.note ? pend.note + '\n\n' : '') + o.summary });
+      else await store.insert('logs', { kind:'health', pot_id:pid, plant_id:plantId, status:o.status, unit:o.verdict || null, note:o.summary });
     }
     else if (o.type === 'sugNew'){ const pid = potId(o.pot); await store.insert('suggestions', Object.assign({ pot_id:pid, plant_id:o.plantId || (o.plantName ? findPlant(pid, o.plantName) : null) }, o.row)); }
   }
