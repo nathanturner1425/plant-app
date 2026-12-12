@@ -881,7 +881,7 @@ function amountText(pot, info){
 }
 function taskInfo(t){
   const last = S.logs.find(l => l.task_id === t.id);
-  const from = last ? last.created_at : t.created_at;
+  const from = last && new Date(last.created_at) > new Date(t.created_at) ? last.created_at : t.created_at;
   const left = dayDiff(new Date(), addDays(startOfDay(from), t.every_days));
   const inSeason = (t.months || []).includes(month());
   return { last, left, inSeason, doneToday: last && isToday(last.created_at) };
@@ -2433,7 +2433,7 @@ const CARD_FORMAT = `{"plant_card":1,
  "pot_update":{"name":"<only to rename>","water_summer":7,"water_amount":"","care_note":"","clear_cover":"true only if the pot's photo is out of date, so the next photo replaces it"},
  "health":{"plant":"<plant common name, optional>","status":"thriving|ok|watch|sick","summary":"what you can see and the main thing to do, in one or two sentences"},
  "plants":[{"plant_id":"<existing plant_id to update, or leave out to add a new plant>","move_from":"<only to move an existing plant into this card's pot: the exact name of the pot it's in now; it's found by common_name and keeps its history>","common_name":"","variety":"","species":"","id_status":"claude","id_note":"how confident you are and why","dog_safety":"safe|caution|toxic|unknown","dog_note":"","care":{"light":"","water":"","feed":"","prune":"","watch":"","harvest":""}}],
- "tasks":[{"title":"","kind":"feed|prune|check|other","every_days":14,"months":[9,10,11,12,1,2,3],"detail":"","move_from":"<only to move an existing job here by its exact title: the name of the pot it's in now>"}],
+ "tasks":[{"title":"","kind":"feed|prune|check|other","every_days":14,"months":[9,10,11,12,1,2,3],"detail":"","start_on":"<optional YYYY-MM-DD: when it's next due>","move_from":"<only to move an existing job here by its exact title: the name of the pot it's in now>"}],
  "suggestions":[{"title":"short optional improvement","detail":"why it helps and how","plant":"<plant common name, optional>","status":"<leave out for a new idea; done or dismissed to decide an existing one by its exact title>","move_from":"<only to move an existing idea here by its exact title>"}]}`;
 
 function buildPrompt(subject, purpose, extra){
@@ -2525,6 +2525,9 @@ function plantByName(potId, name){
 }
 const FIELD_LABELS = { cover_photo:'photo (your next one takes over)', water_amount:'water amount', size_note:'pot size', care_note:'care notes', water_summer:'summer watering', water_shoulder:'spring and autumn watering', water_winter:'winter watering', gets_rain:'rain', has_saucer:'saucer', common_name:'name', id_status:'ID', id_note:'ID note', dog_safety:'dog safety', dog_note:'dog note' };
 const fieldList = row => Object.keys(row).filter(k => k !== 'cover_pos').map(k => FIELD_LABELS[k] || k.replace(/_/g, ' ')).join(', ');
+const isoOk = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !isNaN(new Date(v + 'T09:00:00'));
+const anchorFor = (startOn, every) => addDays(new Date(startOn + 'T09:00:00'), -every).toISOString();
+const fmtStart = v => { const d = new Date(v + 'T09:00:00'); return d.getDate() + ' ' + MON[d.getMonth()]; };
 const clearCover = (row, flag) => { if (flag === true || flag === 'true'){ row.cover_photo = null; row.cover_pos = null; } return row; };
 function planImport(text){
   const cards = extractCards(text);
@@ -2533,8 +2536,10 @@ function planImport(text){
     let potRef = null;
     if (card.pot_id && potById(card.pot_id)) potRef = { id:card.pot_id };
     if (!potRef && card.pot_name){
-      const hit = pots().find(p => lc(p.name) === lc(card.pot_name));
-      if (hit) potRef = { id:hit.id };
+      let hit = pots().find(p => lc(p.name) === lc(card.pot_name)), renamedAlready = false;
+      if (!hit && card.pot_update && card.pot_update.name){ hit = potByName(card.pot_update.name); renamedAlready = !!hit; }
+      // Pasting a card a second time shouldn't clear photos added since the first time
+      if (hit) potRef = { id:hit.id, again:renamedAlready };
       else if (!card.new_pot){ ops.push({ type:'skip', label:'Skipped: there’s no pot called “' + card.pot_name + '” in the app' }); return; }
     }
     if (card.new_pot && !potRef){
@@ -2545,7 +2550,7 @@ function planImport(text){
       else { potRef = { tmp:uid() }; ops.push({ type:'potNew', ref:potRef, row, label:'Add a new pot: ' + row.name + ' (' + row.area + ')' }); }
     }
     if (card.pot_update && potRef && potRef.id){
-      const row = clearCover(cleanPot(card.pot_update), card.pot_update.clear_cover);
+      const row = clearCover(cleanPot(card.pot_update), !potRef.again && card.pot_update.clear_cover);
       if (row.area && row.outdoor === undefined) row.outdoor = lc(row.area) === 'balcony';
       const old = potById(potRef.id).name;
       if (row.name && row.name === old) delete row.name;
@@ -2556,14 +2561,14 @@ function planImport(text){
     }
     (Array.isArray(card.plants) ? card.plants : []).forEach(pc => {
       pc = pc || {};
-      const row = clearCover(cleanPlant(pc), pc.clear_cover);
+      const row = clearCover(cleanPlant(pc), !(potRef && potRef.again) && pc.clear_cover);
       let existing = pc.plant_id || pc.id ? plantById(pc.plant_id || pc.id) : null;
       const fromName = sStr(pc.move_from, 80), matchName = sStr(pc.match, 80) || (fromName ? sStr(pc.common_name, 80) : '');
       if (!existing && fromName){
         const src = potByName(fromName);
-        if (!src){ ops.push({ type:'skip', label:'Skipped: there’s no pot called “' + fromName + '” to move a plant from' }); return; }
-        existing = plantByName(src.id, matchName);
-        if (!existing){ ops.push({ type:'skip', label:'Skipped: there’s no “' + matchName + '” in ' + src.name }); return; }
+        existing = src && plantByName(src.id, matchName);
+        if (!existing && potRef && potRef.id){ existing = plantByName(potRef.id, matchName); if (existing){ delete row.cover_photo; delete row.cover_pos; } }
+        if (!existing){ ops.push({ type:'skip', label:src ? 'Skipped: there’s no “' + matchName + '” in ' + src.name : 'Skipped: there’s no pot called “' + fromName + '” to move a plant from' }); return; }
       } else if (!existing && pc.match){
         if (!potRef || !potRef.id){ ops.push({ type:'skip', label:'Skipped: “' + matchName + '” needs an existing pot' }); return; }
         existing = plantByName(potRef.id, matchName);
@@ -2589,23 +2594,28 @@ function planImport(text){
       const title = sStr(tc && tc.title, 100), days = sNum(tc && tc.every_days, 1, 365);
       if (!title) return;
       const months = Array.isArray(tc.months) ? [...new Set(tc.months.map(Number).filter(m => m >= 1 && m <= 12))] : [];
-      const fromName = sStr(tc.move_from, 80);
+      const fromName = sStr(tc.move_from, 80), startOn = isoOk(tc.start_on) ? tc.start_on : null;
       if (fromName){
-        const src = potByName(fromName), t = src ? tasksIn(src.id).find(x => lc(x.title) === lc(title)) : null;
+        const src = potByName(fromName), byTitle = id => tasksIn(id).find(x => lc(x.title) === lc(title));
+        const t = (src && byTitle(src.id)) || (potRef.id ? byTitle(potRef.id) : null);
         if (!t){ ops.push({ type:'skip', label:'Skipped: there’s no job “' + title + '” in ' + (src ? src.name : fromName) }); return; }
         const upd = {};
         if (days) upd.every_days = days;
         if (months.length) upd.months = months;
         if (sPick(tc.kind, ['feed','prune','check','other'])) upd.kind = tc.kind;
         if (typeof tc.detail === 'string') upd.detail = sStr(tc.detail, 1500);
-        ops.push({ type:'taskMove', id:t.id, pot:potRef, row:upd, label:'Move job: ' + t.title + ' (from ' + src.name + ')' });
+        if (startOn) upd.created_at = anchorFor(startOn, upd.every_days || t.every_days);
+        const moving = t.pot_id !== potRef.id;
+        ops.push({ type:'taskMove', id:t.id, pot:potRef, row:upd, label:(moving ? 'Move job: ' + t.title + ' (from ' + potById(t.pot_id).name + ')' : 'Update job: ' + t.title) + (startOn ? ', next due ' + fmtStart(startOn) : '') });
         return;
       }
       if (!days) return;
       const row = { title, kind:sPick(tc.kind, ['feed','prune','check','other']) || 'other', every_days:days, months:months.length ? months : [1,2,3,4,5,6,7,8,9,10,11,12], detail:sStr(tc.detail, 1500) || '' };
       const same = potRef.id ? tasksIn(potRef.id).find(t => lc(t.title) === lc(title)) : null;
-      if (same) ops.push({ type:'taskUpdate', id:same.id, row, label:'Update job: ' + title + ' (' + every(days) + ')' });
-      else ops.push({ type:'taskNew', pot:potRef, row, label:'Add job: ' + title + ' (' + every(days) + ')' });
+      if (startOn) row.created_at = anchorFor(startOn, days);
+      const when = startOn ? ', first due ' + fmtStart(startOn) : '';
+      if (same) ops.push({ type:'taskUpdate', id:same.id, row, label:'Update job: ' + title + ' (' + every(days) + when + ')' });
+      else ops.push({ type:'taskNew', pot:potRef, row, label:'Add job: ' + title + ' (' + every(days) + when + ')' });
     });
     if (card.health && typeof card.health === 'object'){
       const st = sPick(card.health.status, ['thriving','ok','watch','sick']);
@@ -2674,7 +2684,7 @@ async function applyImport(plan){
     else if (o.type === 'plantUpdate') await store.update('plants', o.id, o.row);
     else if (o.type === 'plantNew'){ const pid = potId(o.pot); const [pl] = await store.insert('plants', Object.assign({ pot_id:pid }, o.row)); (madePlants[pid] = madePlants[pid] || []).push(pl); }
     else if (o.type === 'taskUpdate') await store.update('tasks', o.id, o.row);
-    else if (o.type === 'taskNew') await store.insert('tasks', taskRow(Object.assign({ first_in:o.row.kind === 'check' ? 1 : Math.min(3, o.row.every_days) }, o.row), potId(o.pot)));
+    else if (o.type === 'taskNew'){ const tr = taskRow(Object.assign({ first_in:o.row.kind === 'check' ? 1 : Math.min(3, o.row.every_days) }, o.row), potId(o.pot)); if (o.row.created_at) tr.created_at = o.row.created_at; await store.insert('tasks', tr); }
     else if (o.type === 'health'){
       const pid = potId(o.pot), plantId = o.plantId || (o.plantName ? findPlant(pid, o.plantName) : null);
       const pend = S.logs.find(l => l.kind === 'health' && l.status === 'pending' && l.pot_id === pid && dayDiff(l.created_at, new Date()) <= 14);
