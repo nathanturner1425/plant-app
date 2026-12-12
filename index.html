@@ -266,6 +266,7 @@ form.is-out [data-in],form.is-in [data-out]{display:none}
 .amt-card i{font-size:22px}
 .amt-card b{display:block;font-size:12px;font-weight:700;opacity:.85}
 .amt-card span{font-size:15px;font-weight:700}
+.amt-card em{display:block;font-style:normal;font-size:12.5px;font-weight:500;margin-top:2px}
 .wxshift{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;font-weight:600;color:var(--amber-ink);background:var(--amber-bg);border-radius:12px;padding:8px 12px}
 .wxshift.mild{color:var(--sky-ink);background:var(--sky)}
 .mswitch{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px}
@@ -814,6 +815,40 @@ function waterInfo(pot){
   const handledToday = (lastW && isToday(lastW.created_at)) || (moistAfter && isToday(lastM.created_at));
   return { interval, gap, wxShift, lastW, lastM: moistAfter ? lastM : null, left, handledToday };
 }
+// "About 3 L" or "250 mL" -> litres
+function parseVol(t){
+  const m = String(t || '').match(/(\d+(?:[.,]\d+)?)\s*(ml|millilitres?|milliliters?|l|litres?|liters?)\b/i);
+  if (!m) return null;
+  const n = Number(m[1].replace(',', '.'));
+  return /^m/i.test(m[2]) ? n / 1000 : n;
+}
+const fmtVol = l => l >= 1 ? (Math.round(l * 4) / 4).toString().replace(/\.0+$/, '') + ' L' : Math.max(50, Math.round(l * 20) * 50) + ' mL';
+// Balcony pots: the saved amount is for a typical summer gap. Scale it by how much water the pot has
+// actually lost to evaporation since its last watering (forecast for the days still to come), so hot,
+// drying spells and longer gaps ask for more, and mild spells for less.
+function smartAmount(pot, info = waterInfo(pot)){
+  const base = parseVol(pot.water_amount);
+  if (!pot.outdoor || !base) return null;
+  const et = etMap(), today = startOfDay(new Date());
+  const Is = Math.max(1, Math.floor(Number(pot.water_summer) + Number(pot.adjust_days || 0) + 1e-9));
+  const E0 = Is * ET_BASE.summer;
+  let from, to, next = false;
+  if (info.handledToday){ from = today; to = addDays(today, Math.max(1, info.left) - 1); next = true; }
+  else if (info.lastW){ from = startOfDay(info.lastW.created_at); const due = addDays(today, info.left); to = addDays(due > today ? due : today, -1); }
+  const when = next ? 'next time' : info.left > 0 ? 'when it’s due' : 'today';
+  if (!et || !from || to < from) return { litres:base, base, factor:1, next, when, reason:'' };
+  let sum = 0, days = 0;
+  for (let d = from; d <= to; d = addDays(d, 1)){ const v = et[isoDay(d)]; sum += v != null ? v : ET_BASE[season(d.getMonth() + 1)]; days++; }
+  const factor = Math.min(2, Math.max(0.5, sum / E0)), avg = sum / days;
+  const reason = factor >= 1.2 ? (avg >= ET_BASE.summer * 1.1 ? 'hot, drying weather' : 'a longer gap than usual')
+    : factor <= 0.8 ? (avg <= ET_BASE.summer * 0.9 ? 'milder weather' : 'a shorter gap than usual') : '';
+  return { litres:base * factor, base, factor, next, when, reason };
+}
+function amountText(pot, info){
+  const a = smartAmount(pot, info);
+  if (!a) return pot.water_amount ? esc(pot.water_amount) : '';
+  return `About ${fmtVol(a.litres)} ${a.when}${a.reason ? ' · ' + a.reason : ''}`;
+}
 function taskInfo(t){
   const last = S.logs.find(l => l.task_id === t.id);
   const from = last ? last.created_at : t.created_at;
@@ -918,7 +953,7 @@ function potRow(p, i, withActions){
   const lat = speciesLine(p.id);
   return `<div class="prow">
     <div class="row tap" data-act="openPot" data-id="${p.id}">${thumb(p.cover_photo, 'plant-2', 'ring', p.cover_pos)}
-      <div class="grow"><div class="nm">${esc(p.name)}</div>${lat ? `<div class="lat one">${esc(lat)}</div>` : ''}<div class="s">${waterStatus(p, i)}</div>${withActions && due && p.water_amount ? `<div class="amt">${ic('droplet')}${esc(p.water_amount)}</div>` : ''}</div>
+      <div class="grow"><div class="nm">${esc(p.name)}</div>${lat ? `<div class="lat one">${esc(lat)}</div>` : ''}<div class="s">${waterStatus(p, i)}</div>${withActions && due && p.water_amount ? `<div class="amt">${ic('droplet')}${amountText(p, i)}</div>` : ''}</div>
       ${withActions && due ? '' : CHEV}</div>
     ${withActions && due ? `<div class="acts eq">
       <button class="btn primary" data-act="water" data-id="${p.id}">${ic('droplet')}Watered</button>
@@ -1104,7 +1139,9 @@ function potView(id){
       <div class="st ${next[2]}"><div class="k">Next</div><div class="v">${next[0]}</div><div class="u">${next[1]}</div></div>
     </div>
     ${i.wxShift ? `<div class="wxshift${i.wxShift > 0 ? ' mild' : ''}">${ic(i.wxShift < 0 ? 'sun' : 'cloud')}${i.wxShift < 0 ? 'Warm, drying weather: due ' + plural(-i.wxShift, 'day') + ' sooner than usual' : 'Mild weather: due ' + plural(i.wxShift, 'day') + ' later than usual'}</div>` : ''}
-    ${p.water_amount ? `<div class="amt-card">${ic('droplet')}<div><b>How much each time</b><span>${esc(p.water_amount)}</span></div></div>` : ''}
+    ${p.water_amount ? (() => { const a = smartAmount(p, i);
+      return a ? `<div class="amt-card">${ic('droplet')}<div><b>How much ${a.when}</b><span>About ${fmtVol(a.litres)}</span><em>${a.reason ? 'Usual summer amount ' + fmtVol(a.base) + ', ' + (a.factor > 1 ? 'more' : 'less') + ' because of ' + a.reason + '. ' : ''}Water slowly until it starts to drain from the bottom.</em></div></div>`
+        : `<div class="amt-card">${ic('droplet')}<div><b>How much each time</b><span>${esc(p.water_amount)}</span></div></div>`; })() : ''}
     <div class="acts eq" style="margin-top:14px">
       <button class="btn primary lg" data-act="water" data-id="${p.id}">${ic('droplet')}Watered</button>
       <button class="btn lg" data-act="moist" data-id="${p.id}">Still moist</button>
@@ -1864,8 +1901,8 @@ const A = {
       <div class="three"><label class="f" style="margin-top:4px">Summer<input name="water_summer" type="number" min="1" max="60" step="1" required value="${esc(v.water_summer)}"></label>
       <label class="f" style="margin-top:4px">Spr/Aut<input name="water_shoulder" type="number" min="1" max="60" step="1" required value="${esc(v.water_shoulder)}"></label>
       <label class="f" style="margin-top:4px">Winter<input name="water_winter" type="number" min="1" max="60" step="1" required value="${esc(v.water_winter)}"></label></div>
-      <label class="f">How much water (optional)<input name="water_amount" maxlength="80" value="${esc(v.water_amount || '')}" placeholder="About 250 mL"></label>
-      <p class="small muted" style="margin-top:4px">Shows when it’s due. Handy for pots with no drainage hole.</p>
+      <label class="f">How much water (optional)<input name="water_amount" maxlength="80" value="${esc(v.water_amount || '')}" placeholder="About 250 mL, or About 3 L"></label>
+      <p class="small muted" style="margin-top:4px">Shows when it’s due. For balcony pots, give a typical summer amount in mL or L and the app adjusts it with the weather.</p>
       <label class="f">Care note<textarea name="care_note" placeholder="Anything to remember about this pot">${esc(v.care_note)}</textarea></label>
       <p class="err" data-err></p>
       <div class="sheet-acts">${p ? `<button type="button" class="btn danger" data-act="archivePot" data-id="${p.id}">${ic('trash')}Remove</button>` : `<button type="button" class="btn" data-act="closeSheet">Cancel</button>`}<button class="btn primary" type="submit">Save</button></div></form>`);
@@ -2189,7 +2226,8 @@ function describePot(p, withLogs){
   const lines = [];
   lines.push(`POT "${p.name}" (pot_id: ${p.id})`);
   lines.push(`  Where: ${areaOf(p)}${spotOf(p) ? ', ' + spotOf(p) : ''} (${p.outdoor ? 'balcony, outdoors; rain reaches it: ' + (p.gets_rain ? 'yes' : 'no') : 'indoors'}); size: ${p.size_note || 'not recorded'}; saucer: ${p.has_saucer === true ? 'yes' : p.has_saucer === false ? 'no' : 'not recorded'}`);
-  lines.push(`  How much water each time: ${p.water_amount || 'not set'}`);
+  const sa = smartAmount(p);
+  lines.push(`  How much water each time: ${p.water_amount || 'not set'}${sa && sa.reason ? ` (the app suggests about ${fmtVol(sa.litres)} ${sa.when} because of ${sa.reason})` : ''}`);
   lines.push(`  Watering schedule: ${every(Number(p.water_summer))} in summer, ${every(Number(p.water_shoulder))} in spring/autumn, ${every(Number(p.water_winter))} in winter; learned adjustment +${Number(p.adjust_days) || 0} days (from "still moist" checks)`);
   if (p.care_note) lines.push(`  Pot note: ${p.care_note}`);
   plantsIn(p.id).forEach(x => {
@@ -2212,7 +2250,7 @@ function describePot(p, withLogs){
 
 const CARD_FORMAT = `{"plant_card":1,
  "pot_id":"<existing pot_id>", "pot_name":"<or an existing pot's exact name>",
- "new_pot":{"name":"","area":"Balcony, or a room such as Study","outdoor":false,"gets_rain":false,"spot":"","size_note":"","has_saucer":false,"water_summer":7,"water_shoulder":10,"water_winter":14,"water_amount":"About 250 mL, or Until it drains","care_note":""},
+ "new_pot":{"name":"","area":"Balcony, or a room such as Study","outdoor":false,"gets_rain":false,"spot":"","size_note":"","has_saucer":false,"water_summer":7,"water_shoulder":10,"water_winter":14,"water_amount":"About 250 mL indoors; for balcony pots a typical summer amount in litres, such as About 3 L, until it drains","care_note":""},
  "pot_update":{"water_summer":7,"water_amount":"","care_note":""},
  "health":{"plant":"<plant common name, optional>","status":"thriving|ok|watch|sick","summary":"what you can see and the main thing to do, in one or two sentences"},
  "plants":[{"plant_id":"<existing plant_id to update, or leave out to add a new plant>","common_name":"","variety":"","species":"","id_status":"claude","id_note":"how confident you are and why","dog_safety":"safe|caution|toxic|unknown","dog_note":"","care":{"light":"","water":"","feed":"","prune":"","watch":"","harvest":""}}],
