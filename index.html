@@ -409,7 +409,7 @@ const CFG = {
 const DEMO = new URLSearchParams(location.search).has('demo');
 // When this copy of the app was made. Changed every time a new index.html is made,
 // and compared with the copy on GitHub to tell whether the phone has the latest version.
-const APP_BUILD = '2026-12-13T09:57:00+10:00';
+const APP_BUILD = '2026-12-13T10:05:00+10:00';
 
 /* ---------- small helpers ---------- */
 const $ = s => document.querySelector(s);
@@ -1741,35 +1741,6 @@ function rhythmRow(p){
 }
 
 /* ---------- weather history for the monthly recap ---------- */
-const WXH_URL = 'https://api.open-meteo.com/v1/forecast?latitude=' + CFG.lat + '&longitude=' + CFG.lon +
-  '&daily=temperature_2m_max,precipitation_sum&past_days=92&forecast_days=1&timezone=Australia%2FBrisbane';
-let WXH = (() => { try { return JSON.parse(localStorage.getItem('wxh') || 'null'); } catch (e) { return null; } })();
-let wxhBusy = false;
-async function loadWxHistory(){
-  if (wxhBusy || (WXH && Date.now() - WXH.at < 6 * 3600 * 1000)) return;
-  wxhBusy = true;
-  try {
-    const r = await fetch(WXH_URL); if (!r.ok) throw new Error('weather ' + r.status);
-    const d = await r.json(); if (!d || !d.daily || !d.daily.time) throw new Error('weather: unexpected reply');
-    WXH = { at:Date.now(), d }; try { localStorage.setItem('wxh', JSON.stringify(WXH)); } catch (e) {}
-    if (S.loaded && S.tab === 'almanac' && !S.stack.length){ if ($('#sheet-wrap').hidden) render(); else pendingRender = true; }
-  } catch (e) { console.warn('weather history', e); }
-  finally { wxhBusy = false; }
-}
-function monthWeather(key){
-  if (!WXH || !WXH.d || !WXH.d.daily) return null;
-  const d = WXH.d.daily, today = isoDay(new Date());
-  const idx = d.time.map((t, i) => [t, i]).filter(([t]) => t.startsWith(key) && t <= today).map(([, i]) => i);
-  if (idx.length < 3) return null;
-  let hot = null, rain = 0, wet = 0;
-  idx.forEach(i => {
-    const tx = d.temperature_2m_max[i], pr = Number(d.precipitation_sum[i]) || 0;
-    if (tx != null && (!hot || tx > hot.t)) hot = { t:tx, day:d.time[i] };
-    rain += pr; if (pr >= 1) wet++;
-  });
-  return { hot, rain:Math.round(rain), wet, from:d.time[idx[0]], partial:!d.time[idx[0]].endsWith('-01') };
-}
-
 /* ---------- Brisbane growing calendar ---------- */
 // A guide for subtropical South East Queensland; adjust for your balcony's sun and shelter.
 const GROW = [
@@ -1859,18 +1830,12 @@ function recapCard(key){
   const start = new Date(y, mo - 1, 1), end = new Date(y, mo, 0, 23, 59, 59);
   const inM = d => { const x = new Date(d); return x >= start && x <= end; };
   const logs = S.logs.filter(l => inM(l.created_at));
-  const all = [], perPot = [];
-  pots().forEach(p => { const cs = potHistory(p).cycles.filter(c => inM(c.due) && c.status !== 'open'); all.push(...cs); const s = scoreCycles(cs); perPot.push({ p, s, waters:logs.filter(l => l.kind === 'water' && l.pot_id === p.id).length }); });
+  const all = [];
+  pots().forEach(p => { all.push(...potHistory(p).cycles.filter(c => inM(c.due) && c.status !== 'open')); });
   const sc = scoreCycles(all);
   const waters = logs.filter(l => l.kind === 'water'), rains = logs.filter(l => l.kind === 'rain').length;
   const by = {}; waters.forEach(l => { const k = l.created_by || ''; by[k] = (by[k] || 0) + 1; });
-  const tot = {}; logs.filter(l => l.kind === 'harvest').forEach(l => { const pl = plantById(l.plant_id); const k = (pl ? pl.common_name : 'Harvest') + '|' + (l.unit || 'fruit'); tot[k] = (tot[k] || 0) + Number(l.qty || 0); });
-  const decided = S.suggestions.filter(x => x.decided_at && inM(x.decided_at));
-  const health = logs.filter(l => l.kind === 'health' && l.status && l.status !== 'pending');
   const photos = logs.filter(l => l.kind === 'photo').length;
-  const reliable = perPot.filter(x => x.s && x.s.n >= 2).sort((a, b) => b.s.pct - a.s.pct || b.s.n - a.s.n)[0];
-  const thirsty = perPot.slice().sort((a, b) => b.waters - a.waters)[0];
-  const wx = monthWeather(key);
   const stat = (n, l) => `<div class="tl"><b>${n}</b><span>${l}</span></div>`;
   let h = `<div class="recap">
     <div class="sc" style="color:#D9C08A">${esc(keyLabel(key))}</div>
@@ -1879,14 +1844,6 @@ function recapCard(key){
     <div class="tiles">${stat(waters.length, waters.length === 1 ? 'watering' : 'waterings')}${stat(rains, rains === 1 ? 'rain logged' : 'rains logged')}${stat(photos, photos === 1 ? 'photo' : 'photos')}</div>
     ${Object.keys(by).length ? `<div class="wrows">${Object.entries(by).sort((a, b) => b[1] - a[1]).map(([id, n], k) => `<div class="wrow"><div class="wk-h"><span>${esc(firstName(id || null))}</span><span>${n}</span></div><div class="bar0"><div style="width:${Math.max(4, Math.round(n / waters.length * 100))}%;background:${k % 2 ? '#9FCDB5' : '#D9C08A'}"></div></div></div>`).join('')}</div>` : ''}
   </div>`;
-  const lines = [];
-  if (wx) lines.push([wx.rain >= 50 ? 'umbrella' : 'temperature', `${wx.hot ? 'Hottest day ' + deg(wx.hot.t) + ' on ' + fmtIso(wx.hot.day) + '. ' : ''}${wx.rain} mm of rain over ${plural(wx.wet, 'wet day')}${wx.partial ? ' (since ' + fmtIso(wx.from) + ')' : ''}.`]);
-  if (reliable) lines.push(['trophy', `Most reliable: ${reliable.p.name}, ${reliable.s.pct}% on time.`]);
-  if (thirsty && thirsty.waters >= 2) lines.push(['droplet', `Thirstiest: ${thirsty.p.name}, watered ${thirsty.waters} times.`]);
-  Object.entries(tot).forEach(([k, n]) => { const [nm, u] = k.split('|'); lines.push(['basket', `Picked ${Math.round(n * 10) / 10}${u === 'g' ? ' g of' : u === 'bunch' ? ' bunches of' : ''} ${nm.toLowerCase()}.`]); });
-  if (health.length) lines.push(['stethoscope', `Health checks: ${health.map(l => (potById(l.pot_id) ? potById(l.pot_id).name : 'a pot') + ' (' + (HEALTH[l.status] ? HEALTH[l.status][0].toLowerCase() : l.status) + ')').join(', ')}.`]);
-  if (decided.length){ const d1 = decided.filter(x => x.status === 'done').length, d2 = decided.length - d1; lines.push(['bulb', `Ideas decided: ${d1} done${d2 ? ', ' + d2 + ' not for us' : ''}.`]); }
-  if (lines.length) h += `<div class="list" style="margin-top:10px">${lines.map(([i, t]) => `<div class="item"><span class="ci">${ic(i)}</span><div class="grow" style="font-size:14.5px">${esc(t)}</div></div>`).join('')}</div>`;
   return h;
 }
 function thenNowSection(){
@@ -1917,11 +1874,11 @@ function almanacView(){
   if (!pots().length) return h + setupEmpty();
   h += `<div class="mswitch"><button class="btn circle" data-act="almMonth" data-d="-1" aria-label="Previous month"${key <= oldest ? ' disabled' : ''}>${ic('chevron-left')}</button><span>${esc(keyLabel(key))}</span><button class="btn circle" data-act="almMonth" data-d="1" aria-label="Next month"${key >= nowKey ? ' disabled' : ''}>${ic('chevron-right')}</button></div>`;
   h += recapCard(key);
-  h += thenNowSection();
   h += `<h2>Each pot’s rhythm</h2><p class="small muted" style="margin:-4px 0 10px">The last 20 days and the next 10. Shaded days are when each pot was due; outlined days are coming up.</p>
     <div class="rh-legend"><span><i class="lg win"></i>Was due</span><span><i class="lg win open"></i>Coming up</span><span><i class="lg dot"></i>Watered</span><span><i class="lg dot late"></i>Late</span><span><i class="lg dot moist"></i>Still moist</span><span><i class="lg dot rain"></i>Rain</span></div>`;
   h += areaGroups().map(([area, g]) => `<div class="rh-area"><div class="rh-an">${esc(area)}</div><div class="list">${g.list.map(rhythmRow).join('')}</div></div>`).join('');
   h += `<div class="rh-axis"><span>${fmtDay(addDays(new Date(), -RH_PAST))}</span><span class="now" style="left:${rhPct(RH_PAST + 0.5)}">Today</span><span>${(d => d.getDate() + ' ' + MON[d.getMonth()])(addDays(new Date(), RH_FUTURE))}</span></div>`;
+  h += thenNowSection();
   h += calendarSection();
   return h;
 }
@@ -2136,7 +2093,7 @@ async function logIt(row, msg){
   return r;
 }
 const A = {
-  tab(el){ if (sheetOpen()) closeSheet(true); S.tab = el.dataset.v; S.stack = []; render(); scrollTo(0, 0); if (S.tab === 'almanac') loadWxHistory(); if (S.tab === 'more') checkVersion(); },
+  tab(el){ if (sheetOpen()) closeSheet(true); S.tab = el.dataset.v; S.stack = []; render(); scrollTo(0, 0); if (S.tab === 'more') checkVersion(); },
   back(){ S.stack.pop(); render(); },
   openPot(el){ if (sheetOpen()) closeSheet(true); S.stack.push({ type:'pot', id:el.dataset.id }); render(); scrollTo(0, 0); },
   openPlant(el){ if (sheetOpen()) closeSheet(true); S.stack.push({ type:'plant', id:el.dataset.id }); render(); scrollTo(0, 0); },
@@ -3025,7 +2982,7 @@ async function load(){
     render();
     if (!subscribed){ subscribed = true; store.subscribe(() => { clearTimeout(reloadTimer); reloadTimer = setTimeout(quietReload, 500); }); }
     if (!S.profiles[S.user.id] || !S.profiles[S.user.id].display_name) nameSheet(true);
-    loadWeather(); loadWxHistory(); checkVersion(true);
+    loadWeather(); checkVersion(true);
   } catch (e) {
     clearTimeout(loadTimer); console.error(e);
     if (!S.loaded){ S.loadError = e.message && !/fetch/i.test(e.message) ? e.message : 'No connection. Check you’re online and try again.'; render(); }
