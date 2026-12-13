@@ -311,7 +311,10 @@ form.is-out [data-in],form.is-in [data-out]{display:none}
 .wheel-u{position:absolute;right:28px;top:88px;height:44px;line-height:46px;font-family:var(--serif);font-size:22px;font-weight:700;color:var(--leaf-ink);pointer-events:none}
 .amt-chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:12px}
 .seg.three{grid-template-columns:repeat(3,1fr)}
-.areas.done-today{margin-top:22px}
+.areas.done-today{margin-top:0}
+.done-today .area{margin-top:0}
+.done-today .area-h{min-height:52px}
+.done-today .area-n{font-family:inherit;font-size:16px;font-weight:700}
 .day-g{margin-top:14px}
 .day-h{display:flex;align-items:baseline;gap:8px;margin:0 2px 8px}
 .day-n{font-family:var(--serif);font-weight:700;font-size:22px;line-height:1.1}
@@ -417,7 +420,7 @@ const CFG = {
 const DEMO = new URLSearchParams(location.search).has('demo');
 // When this copy of the app was made. Changed every time a new index.html is made,
 // and compared with the copy on GitHub to tell whether the phone has the latest version.
-const APP_BUILD = '2026-12-13T10:19:00+10:00';
+const APP_BUILD = '2026-12-13T10:23:00+10:00';
 
 /* ---------- small helpers ---------- */
 const $ = s => document.querySelector(s);
@@ -1193,7 +1196,9 @@ function todayView(){
       <div class="item">${avatar(l.created_by)}
         <div class="grow"><div class="t">${esc(logTitle(l))}</div><div class="s">${esc(who(l.created_by))} · ${fmtTime(l.created_at)}</div></div>
         <button class="btn ghost sm" data-act="undo" data-id="${l.id}">Undo</button></div>`).join('') + `</div>`;
-    h += `<div class="areas done-today">${areaSection('done-today', 'Done today', 'Latest ' + fmtTime(todays[0].created_at), `<span class="pill">${ic('check')}${todays.length}</span>`, isOpen('done-today'), body)}</div>`;
+    const cnt = k => todays.filter(l => l.kind === k).length;
+    const summary = [cnt('water') && plural(cnt('water'), 'watering'), cnt('moist') && cnt('moist') + ' still moist', cnt('task') && plural(cnt('task'), 'job')].filter(Boolean).join(' · ');
+    h += `<h2>Done today</h2><div class="areas done-today">${areaSection('done-today', summary, 'Latest ' + fmtTime(todays[0].created_at), '', isOpen('done-today'), body)}</div>`;
   }
 
   h += comingUp(ps);
