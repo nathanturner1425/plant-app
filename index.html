@@ -322,6 +322,14 @@ form.is-out [data-in],form.is-in [data-out]{display:none}
 .day-h .pill{margin-left:auto;align-self:center}
 button.day-jobs{width:100%;text-align:left;font:inherit;color:inherit;background:none;border:0;border-top:1px solid var(--line)}
 .list > button.day-jobs:first-child{border-top:0}
+.shop-add{display:flex;gap:8px;margin-top:14px}
+.shop-add input{flex:1;min-width:0;font:inherit;font-size:16px;padding:10px 14px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink)}
+.item.shop{gap:10px;padding-left:10px}
+.item.shop .tick{flex:none;width:40px;height:40px;border:0;background:none;color:var(--moss);font-size:26px;display:grid;place-items:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.item.shop .s.where{color:var(--brass-ink);font-weight:600}
+.item.shop.done .t{text-decoration:line-through;color:var(--muted)}
+.item.shop.done .tick{color:var(--leaf-ink)}
+.item.shop .btn.circle{flex:none;color:var(--muted)}
 .feedline{display:flex;align-items:center;gap:5px;font-size:12.5px;font-weight:700;color:var(--leaf-ink);margin-top:3px}
 .linkbtn{background:none;border:0;padding:0;font:inherit;font-weight:700;color:var(--leaf-ink);text-decoration:underline;cursor:pointer}
 .sh-group{display:flex;align-items:center;gap:6px;width:100%;background:none;border:0;padding:0;font-family:var(--sc);font-weight:600;font-size:16px;letter-spacing:.05em;color:var(--brass-ink);margin:18px 0 6px 2px;text-align:left}
@@ -420,7 +428,7 @@ const CFG = {
 const DEMO = new URLSearchParams(location.search).has('demo');
 // When this copy of the app was made. Changed every time a new index.html is made,
 // and compared with the copy on GitHub to tell whether the phone has the latest version.
-const APP_BUILD = '2026-12-13T10:23:00+10:00';
+const APP_BUILD = '2026-12-13T18:09:00+10:00';
 
 /* ---------- small helpers ---------- */
 const $ = s => document.querySelector(s);
@@ -1380,6 +1388,42 @@ function feedLine(t){
   const x = supplyFor(potById(t.pot_id));
   return x ? `<div class="feedline">${ic('bottle')}Use ${esc(x.short || x.name)}</div>` : '';
 }
+/* ---------- shopping list (shared between phones, kept in settings) ---------- */
+const shopItems = () => (S.settings.shopping && Array.isArray(S.settings.shopping.items)) ? S.settings.shopping.items : [];
+const newId = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2, 8));
+async function saveShop(items){
+  if (!dbHas(3)) throw new Error('Run the latest Supabase update first (see the yellow note on the More tab).');
+  await store.setSetting('shopping', { items });
+  S.settings.shopping = { items };
+  render();
+}
+function shopAddRows(rows){
+  const items = shopItems().slice(), added = [];
+  rows.forEach(r => {
+    const name = sStr(r.name, 140); if (!name) return;
+    if (items.some(x => lc(x.name) === lc(name) && !x.done)) return;
+    const it = clean({ id:newId(), name, detail:sStr(r.detail, 400), where:sStr(r.where, 80), done:false, added_by:S.user && S.user.id, added_at:new Date().toISOString() });
+    items.push(it); added.push(it);
+  });
+  return { items, added };
+}
+function shopRow(it){
+  return `<div class="item shop${it.done ? ' done' : ''}">
+    <button class="tick" data-act="shopTick" data-id="${it.id}" aria-pressed="${it.done ? 'true' : 'false'}" aria-label="${it.done ? 'Untick' : 'Tick off'} ${esc(it.name)}">${ic(it.done ? 'circle-check' : 'circle')}</button>
+    <div class="grow"><div class="t">${esc(it.name)}</div>${it.detail ? `<div class="s">${esc(it.detail)}</div>` : ''}${it.where && !it.done ? `<div class="s where">${esc(it.where)}</div>` : ''}${it.done ? `<div class="s">Got it · ${esc(who(it.done_by))}</div>` : ''}</div>
+    <button class="btn ghost sm circle" data-act="shopDel" data-id="${it.id}" aria-label="Remove ${esc(it.name)}">${ic('x')}</button>
+  </div>`;
+}
+function shopSheet(){
+  const items = shopItems(), todo = items.filter(x => !x.done), got = items.filter(x => x.done);
+  let h = `<h3>Shopping list</h3><p class="sh-sub">Shared between your phones. Tick things off as you buy them.</p>`;
+  h += `<form data-form="shopAdd"><div class="shop-add"><input name="name" placeholder="Add something…" maxlength="140" autocomplete="off" aria-label="Add an item"><button class="btn primary sm" type="submit">${ic('plus')}Add</button></div><p class="err" data-err></p></form>`;
+  if (!items.length) h += `<div class="sh-empty">${ic('shopping-cart')}<div>Nothing on the list yet.</div></div>`;
+  if (todo.length) h += `<div class="sh-group">To buy · ${todo.length}</div><div class="list">${todo.map(shopRow).join('')}</div>`;
+  if (got.length) h += `<div class="sh-group">Got · ${got.length}</div><div class="list">${got.map(shopRow).join('')}</div>`;
+  return h + `<div class="sheet-acts"><button class="btn" data-act="closeSheet">Close</button>${todo.length ? `<button class="btn" data-act="shopCopy">${ic('copy')}Copy</button>` : ''}${got.length ? `<button class="btn" data-act="shopClear">Clear ticked</button>` : ''}</div>`;
+}
+
 function suppliesSheet(){
   const list = supplyList();
   let h = `<h3>Feeds</h3>`;
@@ -1392,7 +1436,7 @@ function suppliesSheet(){
       ${x.how ? `<p>${esc(x.how)}</p>` : ''}
       <p class="small" style="margin-top:8px"><b>${esc(scopeLabel(x))}</b>${ps.length ? ': ' + esc(ps.map(p => p.name).join(', ')) : ''}</p></div>`;
   }).join('');
-  return h + `<div class="sheet-acts"><button class="btn" data-act="closeSheet">Close</button><button class="btn primary" data-act="copySupplies">${ic('copy')}Copy shopping list</button></div>`;
+  return h + `<div class="sheet-acts"><button class="btn" data-act="closeSheet">Close</button><button class="btn primary" data-act="feedsToShop">${ic('shopping-cart')}Add to shopping list</button></div>`;
 }
 
 function taskItem(t, i, showPot){
@@ -1641,6 +1685,7 @@ function moreView(){
     <h2>Claude</h2>
     <div class="list">
       <div class="item tap" data-act="ask">${thumb(null, 'sparkles', 'sm')}<div class="grow"><div class="t">Ask Claude</div><div class="s">Identify a plant, diagnose a problem or review our care. Copies a ready-made message with all the details.</div></div>${ic('chevron-right')}</div>
+      <div class="item tap" data-act="shop">${thumb(null, 'shopping-cart', 'sm')}<div class="grow"><div class="t">Shopping list</div><div class="s">${(n => n ? plural(n, 'thing') + ' to buy' : 'Things to pick up from Bunnings, shared between your phones.')(shopItems().filter(x => !x.done).length)}</div></div>${ic('chevron-right')}</div>
       <div class="item tap" data-act="import">${thumb(null, 'clipboard', 'sm')}<div class="grow"><div class="t">Paste Claude’s plant card</div><div class="s">Adds or updates plants, care notes and jobs from Claude’s reply.</div></div>${ic('chevron-right')}</div>
     </div>
     <h2>Garden</h2>
@@ -2333,6 +2378,21 @@ const A = {
   photoRound(){ openLive(photoRoundSheet); },
   verCheck(){ checkVersion(true); },
   supplies(){ openLive(suppliesSheet); },
+  shop(){ openLive(shopSheet); },
+  async shopTick(el){
+    const items = shopItems().map(x => x.id !== el.dataset.id ? x : (x.done ? Object.assign({}, x, { done:false, done_by:null, done_at:null }) : Object.assign({}, x, { done:true, done_by:S.user && S.user.id, done_at:new Date().toISOString() })));
+    try { await saveShop(items); } catch (e) { toast(errMsg(e)); }
+  },
+  async shopDel(el){ try { await saveShop(shopItems().filter(x => x.id !== el.dataset.id)); } catch (e) { toast(errMsg(e)); } },
+  async shopClear(){ try { await saveShop(shopItems().filter(x => !x.done)); toast('Cleared'); } catch (e) { toast(errMsg(e)); } },
+  async shopCopy(){
+    const todo = shopItems().filter(x => !x.done); if (!todo.length) return;
+    await copyText('Plant shopping list:\n' + todo.map(x => '- ' + x.name + (x.where ? ' (' + x.where + ')' : '')).join('\n'));
+  },
+  async feedsToShop(){
+    const r = shopAddRows(supplyList().map(x => ({ name:x.name, detail:x.how ? 'Feed for ' + scopeLabel(x).toLowerCase() + '.' : '', where:x.where })));
+    try { if (r.added.length) await saveShop(r.items); closeSheet(true); openLive(shopSheet); toast(r.added.length ? 'Added to the shopping list' : 'Already on the list'); } catch (e) { toast(errMsg(e)); }
+  },
   async copySupplies(){
     const list = supplyList(); if (!list.length) return;
     const text = 'Bunnings list for our plants:\n' + list.map(x => '- ' + x.name + (x.where ? ' (' + x.where + ')' : '')).join('\n');
@@ -2449,6 +2509,12 @@ async function copyText(t){
 
 /* ---------- forms ---------- */
 const F = {
+  async shopAdd(fd){
+    const name = String(fd.get('name') || '').trim(); if (!name) return;
+    const r = shopAddRows([{ name }]);
+    if (!r.added.length) throw new Error('That’s already on the list.');
+    await saveShop(r.items);
+  },
   async waterAmt(fd){
     const p = potById(fd.get('pot')); if (!p){ closeSheet(); return; }
     const ml = Number(fd.get('ml')), q = ml / 1000;
@@ -2680,6 +2746,7 @@ const CARD_FORMAT = `{"plant_card":1,
  "health":{"plant":"<plant common name, optional>","status":"thriving|ok|watch|sick","watering":"under|ok|over|unsure","feeding":"under|ok|over|unsure","summary":"what you can see and the main thing to do, in one or two sentences"},
  "plants":[{"plant_id":"<existing plant_id to update, or leave out to add a new plant>","move_from":"<only to move an existing plant into this card's pot: the exact name of the pot it's in now; it's found by common_name and keeps its history>","common_name":"","variety":"","species":"","id_status":"claude","id_note":"how confident you are and why","dog_safety":"safe|caution|toxic|unknown","dog_note":"","care":{"light":"","water":"","feed":"","prune":"","watch":"","harvest":""}}],
  "tasks":[{"title":"","kind":"feed|prune|check|other","every_days":14,"months":[9,10,11,12,1,2,3],"detail":"","start_on":"<optional YYYY-MM-DD: when it's next due>","move_from":"<only to move an existing job here by its exact title: the name of the pot it's in now>"}],
+ "shopping":"<optional: things to buy, as [{\"name\":\"product\",\"detail\":\"what it's for\",\"where\":\"Bunnings, about $X\"}]>",
  "supplies":"<optional, only when changing which feeds we use: [{\"name\":\"full product name\",\"short\":\"short label\",\"scope\":\"balcony|indoor|all\",\"pots\":[\"<pot names, instead of scope>\"],\"how\":\"how to use it\",\"where\":\"Bunnings, about $X\"}]>",
  "suggestions":[{"title":"short optional improvement","detail":"why it helps and how","plant":"<plant common name, optional>","status":"<leave out for a new idea; done or dismissed to decide an existing one by its exact title>","move_from":"<only to move an existing idea here by its exact title>"}]}`;
 
@@ -2881,6 +2948,11 @@ function planImport(text){
           label:'Record a health check' + (potRef.id ? ' for ' + potById(potRef.id).name : '') + ': ' + HEALTH[st][0].toLowerCase() });
       }
     }
+    if (Array.isArray(card.shopping)){
+      const rows = card.shopping.filter(x => x && typeof x === 'object' && sStr(x.name, 140)).map(x => ({ name:sStr(x.name, 140), detail:sStr(x.detail, 400), where:sStr(x.where, 80) }));
+      const fresh = rows.filter(r => !shopItems().some(x => !x.done && lc(x.name) === lc(r.name)));
+      if (fresh.length) ops.push({ type:'shopping', rows:fresh, label:'Add to the shopping list: ' + fresh.map(r => r.name).join(', ') });
+    }
     if (Array.isArray(card.supplies)){
       const list = [];
       card.supplies.forEach((x, k) => {
@@ -2941,6 +3013,7 @@ async function applyImport(plan){
       for (const x of S.suggestions.filter(x => x.plant_id === o.id)) await store.update('suggestions', x.id, { pot_id:pid });
     }
     else if (o.type === 'sugMove') await store.update('suggestions', o.id, { pot_id:potId(o.pot) });
+    else if (o.type === 'shopping'){ const r = shopAddRows(o.rows); if (r.added.length){ if (!dbHas(3)) throw new Error('Run the latest Supabase update first.'); await store.setSetting('shopping', { items:r.items }); S.settings.shopping = { items:r.items }; } }
     else if (o.type === 'supplies'){ needDb(); await store.setSetting('supplies', { list:o.list }); S.settings.supplies = { list:o.list }; }
     else if (o.type === 'taskMove') await store.update('tasks', o.id, Object.assign({ pot_id:potId(o.pot) }, o.row));
     else if (o.type === 'sugDecide'){
