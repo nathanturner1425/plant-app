@@ -311,6 +311,13 @@ form.is-out [data-in],form.is-in [data-out]{display:none}
 .wheel-u{position:absolute;right:28px;top:88px;height:44px;line-height:46px;font-family:var(--serif);font-size:22px;font-weight:700;color:var(--leaf-ink);pointer-events:none}
 .amt-chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:12px}
 .seg.three{grid-template-columns:repeat(3,1fr)}
+.day-g{margin-top:14px}
+.day-h{display:flex;align-items:baseline;gap:8px;margin:0 2px 8px}
+.day-n{font-family:var(--serif);font-weight:700;font-size:22px;line-height:1.1}
+.day-d{font-size:13px;color:var(--muted);font-weight:600}
+.day-h .pill{margin-left:auto;align-self:center}
+button.day-jobs{width:100%;text-align:left;font:inherit;color:inherit;background:none;border:0;border-top:1px solid var(--line)}
+.list > button.day-jobs:first-child{border-top:0}
 .feedline{display:flex;align-items:center;gap:5px;font-size:12.5px;font-weight:700;color:var(--leaf-ink);margin-top:3px}
 .linkbtn{background:none;border:0;padding:0;font:inherit;font-weight:700;color:var(--leaf-ink);text-decoration:underline;cursor:pointer}
 .sh-group{display:flex;align-items:center;gap:6px;width:100%;background:none;border:0;padding:0;font-family:var(--sc);font-weight:600;font-size:16px;letter-spacing:.05em;color:var(--brass-ink);margin:18px 0 6px 2px;text-align:left}
@@ -409,7 +416,7 @@ const CFG = {
 const DEMO = new URLSearchParams(location.search).has('demo');
 // When this copy of the app was made. Changed every time a new index.html is made,
 // and compared with the copy on GitHub to tell whether the phone has the latest version.
-const APP_BUILD = '2026-12-13T10:05:00+10:00';
+const APP_BUILD = '2026-12-13T10:12:00+10:00';
 
 /* ---------- small helpers ---------- */
 const $ = s => document.querySelector(s);
@@ -1186,13 +1193,31 @@ function todayView(){
         <button class="btn ghost sm" data-act="undo" data-id="${l.id}">Undo</button></div>`).join('') + `</div>`;
   }
 
-  const soon = [];
-  ps.forEach(p => { const i = waterInfo(p); if (i.left >= 1 && i.left <= 7) soon.push({ left:i.left, text:'Water ' + p.name, area:areaOf(p) }); });
-  activeTasks().forEach(t => { const i = taskInfo(t); if (i.inSeason && i.left >= 1 && i.left <= 7) soon.push({ left:i.left, text:t.title + ' · ' + potById(t.pot_id).name, area:areaOf(potById(t.pot_id)) }); });
-  if (soon.length){
-    soon.sort((a, b) => a.left - b.left);
-    h += `<h2>Coming up</h2><div class="list">` + soon.slice(0, 8).map(x => `<div class="item"><span class="when sc">${esc(cap(dueOn(x.left)))}</span><div class="grow"><div style="font-size:14.5px">${esc(x.text)}</div><div class="s">${esc(x.area)}</div></div></div>`).join('') + `</div>`;
-  }
+  h += comingUp(ps);
+  return h;
+}
+// The next three days, one group each: every pot due for water that day, then any jobs
+function comingUp(ps){
+  const today = startOfDay(new Date()), order = areaGroups().map(([a]) => a);
+  const water = [[], [], []], jobs = [[], [], []];
+  ps.forEach(p => { const i = waterInfo(p); if (i.left >= 1 && i.left <= 3) water[i.left - 1].push({ p, i }); });
+  activeTasks().forEach(t => { const i = taskInfo(t), pot = potById(t.pot_id); if (pot && !pot.archived && i.inSeason && i.left >= 1 && i.left <= 3) jobs[i.left - 1].push({ t, pot }); });
+  let h = `<h2>Coming up</h2>`;
+  [0, 1, 2].forEach(d => {
+    const day = addDays(today, d + 1);
+    const ws = water[d].sort((a, b) => order.indexOf(areaOf(a.p)) - order.indexOf(areaOf(b.p)) || a.p.name.localeCompare(b.p.name));
+    const js = jobs[d].sort((a, b) => a.pot.name.localeCompare(b.pot.name));
+    h += `<section class="day-g">
+      <div class="day-h"><span class="day-n">${d === 0 ? 'Tomorrow' : WD_LONG[day.getDay()]}</span><span class="day-d">${d === 0 ? WD[day.getDay()] + ' ' : ''}${day.getDate()} ${MON[day.getMonth()]}</span>
+        <span class="pill plain">${ws.length ? plural(ws.length, 'pot') + ' to water' : 'No watering'}</span></div>
+      <div class="list">${ws.map(({ p, i }) => {
+        const sa = smartAmount(p, i), v = sa ? sa.litres : parseVol(p.water_amount);
+        return `<div class="item tap" data-act="openPot" data-id="${p.id}">${thumb(p.cover_photo, 'plant-2', 'sm', p.cover_pos)}<div class="grow"><div class="t">${esc(p.name)}</div><div class="s">${esc(areaOf(p))}${v ? ' · about ' + fmtVol(v) : ''}</div></div>${CHEV}</div>`;
+      }).join('')}${js.length ? (() => { const k = 'jobs-' + isoDay(day), open = isOpen(k);
+        return `<button class="item tap day-jobs" data-act="toggleArea" data-k="${k}" aria-expanded="${open}"><span class="ci">${ic('list-check')}</span><div class="grow"><div class="t">${plural(js.length, 'job')} also due</div><div class="s">${esc([...new Set(js.map(x => x.t.title))].slice(0, 3).join(', '))}${new Set(js.map(x => x.t.title)).size > 3 ? '…' : ''}</div></div>${ic(open ? 'chevron-up' : 'chevron-down')}</button>`
+          + (open ? js.map(({ t, pot }) => `<div class="item job tap" data-act="taskInfo" data-id="${t.id}">${thumb(null, TASK_ICON[t.kind] || 'list-check', 'sm')}<div class="grow"><div class="t">${esc(t.title)}</div><div class="s">${esc(pot.name)}</div></div>${CHEV}</div>`).join('') : ''); })() : ''}${!ws.length && !js.length ? `<div class="item"><div class="grow small muted">Nothing due.</div></div>` : ''}</div>
+    </section>`;
+  });
   return h;
 }
 const WD_LONG = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
