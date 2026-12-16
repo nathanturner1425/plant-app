@@ -428,7 +428,7 @@ const CFG = {
 const DEMO = new URLSearchParams(location.search).has('demo');
 // When this copy of the app was made. Changed every time a new index.html is made,
 // and compared with the copy on GitHub to tell whether the phone has the latest version.
-const APP_BUILD = '2026-12-15T09:10:00+10:00';
+const APP_BUILD = '2026-12-17T07:24:00+10:00';
 
 /* ---------- small helpers ---------- */
 const $ = s => document.querySelector(s);
@@ -678,8 +678,8 @@ function wxRainPrompt(w, exposed){
   if (no === String(w.lastRainAt)) return '';
   return `<div class="wxrain">
     <div class="row" style="align-items:flex-start">${ic('cloud-rain', ' style="font-size:22px;margin-top:1px"')}
-      <div class="grow"><b>About ${Math.round(w.rain24)} mm of rain</b> fell around Chermside in the last 24 hours. Count it as watering for the ${plural(exposed.length, 'balcony pot')} rain reaches?</div></div>
-    <div class="acts eq"><button class="btn primary sm" data-act="wxRainYes" data-t="${w.lastRainAt}" data-mm="${Math.round(w.rain24)}">${ic('check')}Count it</button><button class="btn sm" data-act="wxRainNo" data-t="${w.lastRainAt}">Not here</button></div>
+      <div class="grow"><b>About ${Math.round(w.rain24)} mm of rain</b> fell around Chermside in the last 24 hours. The app has already allowed for it, so the ${plural(exposed.length, 'balcony pot')} rain reaches are due later. If it was heavy enough to soak them, count it as a full watering.</div></div>
+    <div class="acts eq"><button class="btn primary sm" data-act="wxRainYes" data-t="${w.lastRainAt}" data-mm="${Math.round(w.rain24)}">${ic('check')}Count as watered</button><button class="btn sm" data-act="wxRainNo" data-t="${w.lastRainAt}">Leave it</button></div>
   </div>`;
 }
 // The last week's weather, for health checks: heat, rain and how fast pots dried out
@@ -868,30 +868,61 @@ function etMap(){
   if (etCache.at !== WX.at){ const m = {}; WX.d.daily.time.forEach((t, i) => { const v = WX.d.daily.et0_fao_evapotranspiration[i]; if (v != null) m[t] = Number(v); }); etCache = { at:WX.at, map:m }; }
   return etCache.map;
 }
-function wxGap(interval, from){
+// Rain that has actually fallen around Chermside, in mm per day (hourly figures up to now; forecasts aren't counted)
+const RAIN_SHARE = 0.7;    // the share of rainfall that ends up in a balcony pot: the wall and the leaves keep some off
+let rainCache = { at:0, map:{} };
+function rainMap(){
+  if (!WX || !WX.d || !WX.d.hourly || !WX.d.hourly.precipitation || Date.now() - WX.at > 12 * 3600 * 1000) return null;
+  if (rainCache.at !== WX.at){
+    const m = {}, now = Date.now(), H = WX.d.hourly, off = WX.d.utc_offset_seconds;
+    H.time.forEach((t, k) => { const mm = Number(H.precipitation[k]) || 0; if (mm > 0 && wxTime(t, off) <= now){ const day = t.slice(0, 10); m[day] = (m[day] || 0) + mm; } });
+    rainCache = { at:WX.at, map:m };
+  }
+  return rainCache.map;
+}
+// A day in the pot's water balance: it loses the day's evaporation and gains the rain that reaches it.
+// The pot can't hold more than full, so the balance never goes below zero (excess rain drains away).
+function balanceDay(lost, day, et, rain, fallback){
+  const e = et && et[day] != null ? et[day] : fallback, r = rain ? (rain[day] || 0) * RAIN_SHARE : 0;
+  const next = Math.max(0, lost + e - r);
+  return { lost:next, e, wet:Math.min(r, lost + e), real:!!(et && et[day] != null) };
+}
+// How many days until a pot has dried as much as it usually does between waterings
+function wxGap(interval, from, pot){
   const et = etMap(); if (!et) return null;
+  const rain = pot && rainCounts(pot) ? rainMap() : null;
   const base = ET_BASE[season()], need = interval * base;
   const lo = Math.max(1, interval - Math.ceil(interval * 0.4)), hi = interval + Math.max(1, Math.ceil(interval * 0.5));
-  let sum = 0, real = 0;
-  for (let k = 1; k <= hi; k++){
-    const v = et[isoDay(addDays(from, k - 1))];
-    if (v != null){ sum += v; real++; } else sum += base;
-    if (k >= lo && sum >= need - 1e-9) return real ? k : null;
+  const today = startOfDay(new Date());
+  const max = interval * 4 + 2 + Math.max(0, dayDiff(from, today));
+  let lost = 0, real = 0, wet = 0, hit = null;
+  for (let k = 1; k <= max; k++){
+    const day = addDays(from, k - 1), prev = lost, b = balanceDay(lost, isoDay(day), et, rain, base);
+    lost = b.lost; wet += b.wet; if (b.real) real++;
+    const ready = k >= lo && lost >= need - 1e-9;
+    // after rain, pick whichever day leaves it closest to its usual dryness, so the usual amount fits
+    if (ready && hit == null) hit = wet >= 1 && k - 1 >= lo && need - prev < lost - need ? k - 1 : k;
+    // rain that soaks a pot after it fell due puts it back to "not yet"
+    else if (!ready && hit != null && b.wet >= 1) hit = null;
+    // without rain, weather only moves a watering a little; real rain can push it back further
+    if (hit == null && k >= hi && wet < 1) hit = k;
+    if (hit != null && day >= today) break;
   }
-  return real ? hi : null;
+  if (hit == null) hit = max;
+  return real ? { k:hit, wet } : null;
 }
 function waterInfo(pot){
   const interval = intervalFor(pot);
   const lastW = S.logs.find(l => (l.kind === 'water' && l.pot_id === pot.id) || (l.kind === 'rain' && !l.pot_id && rainCounts(pot)));
   const lastM = S.logs.find(l => l.kind === 'moist' && l.pot_id === pot.id);
-  let gap = interval, wxShift = 0;
-  if (lastW && pot.outdoor){ const k = wxGap(interval, startOfDay(lastW.created_at)); if (k){ gap = k; wxShift = k - interval; } }
+  let gap = interval, wxShift = 0, rained = 0;
+  if (lastW && pot.outdoor){ const g = wxGap(interval, startOfDay(lastW.created_at), pot); if (g){ gap = g.k; wxShift = g.k - interval; rained = g.wet; } }
   let due = lastW ? addDays(startOfDay(lastW.created_at), gap) : startOfDay(new Date());
   const moistAfter = lastM && (!lastW || lastM.created_at > lastW.created_at);
   if (moistAfter){ const m = addDays(startOfDay(lastM.created_at), 1); if (m > due) due = m; }
   const left = dayDiff(new Date(), due);
   const handledToday = (lastW && isToday(lastW.created_at)) || (moistAfter && isToday(lastM.created_at));
-  return { interval, gap, wxShift, lastW, lastM: moistAfter ? lastM : null, left, handledToday };
+  return { interval, gap, wxShift, rained, lastW, lastM: moistAfter ? lastM : null, left, handledToday };
 }
 // "About 3 L" or "250 mL" -> litres
 // Water given is saved on the log in litres (qty, unit 'L'); what drained out goes in status as 'drain:little|lots|none'
@@ -991,11 +1022,13 @@ function smartAmount(pot, info = waterInfo(pot)){
   else if (info.lastW){ from = startOfDay(info.lastW.created_at); const due = addDays(today, info.left); to = addDays(due > today ? due : today, -1); }
   const when = next ? 'next time' : info.left > 0 ? 'when it’s due' : 'today';
   if (!et || !from || to < from) return { litres:base, base, factor:1, next, when, reason:'' };
-  let sum = 0, days = 0;
-  for (let d = from; d <= to; d = addDays(d, 1)){ const v = et[isoDay(d)]; sum += v != null ? v : ET_BASE[season(d.getMonth() + 1)]; days++; }
-  const factor = Math.min(noDrain(pot) || capped(pot) ? 1 : 1.5, Math.max(0.5, sum / E0)), avg = sum / days;
+  const rain = rainCounts(pot) ? rainMap() : null;
+  let lost = 0, evap = 0, wet = 0, days = 0;
+  for (let d = from; d <= to; d = addDays(d, 1)){ const b = balanceDay(lost, isoDay(d), et, rain, ET_BASE[season(d.getMonth() + 1)]); lost = b.lost; evap += b.e; wet += b.wet; days++; }
+  const sum = lost, avg = evap / days;
+  const factor = Math.min(noDrain(pot) || capped(pot) ? 1 : 1.5, Math.max(0.3, sum / E0));
   const reason = factor >= 1.2 ? (avg >= ET_BASE.summer * 1.1 ? 'hot, drying weather' : 'a longer gap than usual')
-    : factor <= 0.8 ? (avg <= ET_BASE.summer * 0.9 ? 'milder weather' : 'a shorter gap than usual') : '';
+    : factor <= 0.8 ? (wet >= 1 && wet >= evap * 0.25 ? 'recent rain' : avg <= ET_BASE.summer * 0.9 ? 'milder weather' : 'a shorter gap than usual') : '';
   return { litres:base * factor, base, factor, next, when, reason };
 }
 function amountText(pot, info){
@@ -1510,7 +1543,7 @@ function potView(id){
       <button class="st st-btn" data-act="lastWater" data-id="${p.id}" aria-label="Last watered: ${i.lastW ? esc(fmtDayL(i.lastW.created_at)) : 'not logged'}. Tap to add an earlier watering">${ic('pencil', ' class="st-ed"')}<div class="k">Last</div><div class="v">${i.lastW ? esc(cap(fmtDayL(i.lastW.created_at))) : '—'}</div><div class="u">${i.lastW ? (i.lastW.kind === 'rain' ? 'rain' : 'by ' + esc(firstName(i.lastW.created_by)) + (givenOf(i.lastW) ? ' · ' + fmtL(givenOf(i.lastW)) : '')) : 'tap to add'}</div></button>
       <div class="st ${next[2]}"><div class="k">Next</div><div class="v">${next[0]}</div><div class="u">${next[1]}</div></div>
     </div>
-    ${i.wxShift ? `<div class="wxshift${i.wxShift > 0 ? ' mild' : ''}">${ic(i.wxShift < 0 ? 'sun' : 'cloud')}${i.wxShift < 0 ? 'Warm, drying weather: due ' + plural(-i.wxShift, 'day') + ' sooner than usual' : 'Mild weather: due ' + plural(i.wxShift, 'day') + ' later than usual'}</div>` : ''}
+    ${i.wxShift ? `<div class="wxshift${i.wxShift > 0 ? ' mild' : ''}">${ic(i.wxShift < 0 ? 'sun' : 'cloud')}${i.wxShift < 0 ? 'Warm, drying weather: due ' + plural(-i.wxShift, 'day') + ' sooner than usual' : (i.rained >= 1 ? 'Rain has topped it up' : 'Mild weather') + ': due ' + plural(i.wxShift, 'day') + ' later than usual'}</div>` : ''}
     ${p.water_amount ? (() => { const a = smartAmount(p, i);
       return a ? `<div class="amt-card">${ic('droplet')}<div><b>How much ${a.when}</b><span>About ${fmtVol(a.litres)}</span><em>${a.reason ? 'Usual summer amount ' + fmtVol(a.base) + ', ' + (a.factor > 1 ? 'more' : 'less') + ' because of ' + a.reason + '. ' : ''}${noDrain(p) ? 'It can’t drain yet, so only water when the top few centimetres are dry.' : 'Water slowly until it starts to drain from the bottom.'}${lastGiven(p) ? ' Last time you gave ' + fmtL(lastGiven(p)) + '.' : ''}</em></div></div>`
         : `<div class="amt-card">${ic('droplet')}<div><b>How much each time</b><span>${esc(p.water_amount)}</span></div></div>`; })() : ''}
