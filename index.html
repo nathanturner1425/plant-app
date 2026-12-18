@@ -272,6 +272,7 @@ form.is-out [data-in],form.is-in [data-out]{display:none}
 .wxrain .btn:not(.primary){background:#F2F7F9;border-color:#B7CDD5;color:var(--sky-ink)}
 .amt{display:flex;align-items:center;gap:5px;font-size:12.5px;font-weight:700;color:var(--sky-ink);margin-top:3px}
 .amt-card{display:flex;align-items:center;gap:12px;margin-top:12px;padding:12px 14px;border-radius:16px;background:var(--sky);color:var(--sky-ink)}
+.amt.rainy{align-items:flex-start;font-weight:600;line-height:1.35}.amt.rainy .ti{margin-top:1px;flex:none}
 .amt-card i{font-size:22px}
 .amt-card b{display:block;font-size:12px;font-weight:700;opacity:.85}
 .amt-card span{font-size:15px;font-weight:700}
@@ -435,7 +436,7 @@ const CFG = {
 const DEMO = new URLSearchParams(location.search).has('demo');
 // When this copy of the app was made. Changed every time a new index.html is made,
 // and compared with the copy on GitHub to tell whether the phone has the latest version.
-const APP_BUILD = '2026-12-18T12:50:00+10:00';
+const APP_BUILD = '2026-12-19T09:00:00+10:00';
 
 /* ---------- small helpers ---------- */
 const $ = s => document.querySelector(s);
@@ -583,7 +584,7 @@ function seasonTip(){ const s = season(); return TIPS[s] || TIPS[seasonName()]; 
 
 /* ---------- live weather for Chermside (Open-Meteo: free, no account or key) ---------- */
 const WX_URL = 'https://api.open-meteo.com/v1/forecast?latitude=' + CFG.lat + '&longitude=' + CFG.lon +
-  '&current=temperature_2m,weather_code,is_day&hourly=precipitation' +
+  '&current=temperature_2m,weather_code,is_day&hourly=precipitation,precipitation_probability' +
   '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,uv_index_max,et0_fao_evapotranspiration' +
   '&past_days=10&forecast_days=4&timezone=Australia%2FBrisbane';
 const RAIN_MIN_MM = 5;     // less than this barely wets a pot
@@ -887,6 +888,29 @@ function rainMap(){
   }
   return rainCache.map;
 }
+// Rain forecast for the next 24 hours. Each hour counts in proportion to its chance,
+// so a likely downpour counts and a stray shower doesn't.
+let aheadCache = {};
+function rainAhead(){
+  if (!WX || !WX.d || !WX.d.hourly || !WX.d.hourly.precipitation || Date.now() - WX.at > 6 * 3600 * 1000) return null;
+  const key = WX.at + ':' + Math.floor(Date.now() / 9e5);
+  if (aheadCache.key === key) return aheadCache.v;
+  const H = WX.d.hourly, P = H.precipitation_probability, off = WX.d.utc_offset_seconds, now = Date.now(), end = now + 24 * 36e5;
+  let mm = 0, exp = 0, prob = 0, start = null;
+  H.time.forEach((t, k) => {
+    const ts = wxTime(t, off);   // the rain in the hour before ts
+    if (ts <= now || ts > end) return;
+    const r = Number(H.precipitation[k]) || 0, pr = P && P[k] != null ? Number(P[k]) : 70;
+    if (!r) return;
+    mm += r; exp += r * pr / 100; prob = Math.max(prob, pr);
+    if (start == null && r >= 0.5 && pr >= 40) start = Math.max(now, ts - 36e5);
+  });
+  const v = exp >= 2 && prob >= 50 ? { mm, exp, prob, start } : null;
+  aheadCache = { key, v };
+  return v;
+}
+const rainWhen = a => !a.start || a.start - Date.now() < 45 * 60000 ? 'soon' : (isToday(a.start) ? 'from about ' : 'from about ' + fmtDayL(a.start) + ' ') + fmtTime(new Date(Math.round(a.start / 36e5) * 36e5));
+const mmText = v => (v < 1 ? 'under 1' : Math.round(v)) + ' mm';
 // A day in the pot's water balance: it loses the day's evaporation and gains the rain that reaches it.
 // The pot can't hold more than full, so the balance never goes below zero (excess rain drains away).
 function balanceDay(lost, day, et, rain, fallback){
@@ -992,10 +1016,10 @@ function waterAmtSheet(p){
   const def = last || sug || usual || (p.outdoor ? 1000 : 300);
   const chips = [];
   if (last) chips.push(['Same as last time', last]);
-  if (sug && sug !== last) chips.push([sa.when === 'today' ? 'Suggested today' : 'Suggested', sug]);
+  if (sug && sug !== last) chips.push([sa.cover ? 'If the rain misses' : sa.when === 'today' ? 'Suggested today' : 'Suggested', sug]);
   if (usual && usual !== last) chips.push(['Usual amount', usual]);
   return `<h3>How much did ${esc(p.name)} get?</h3>
-    <p class="sh-sub">${p.outdoor ? `${sug ? `Suggested ${sa.when === 'today' ? 'today' : 'now'}: about ${mlText(sug)}${sa.reason ? ', because of ' + esc(sa.reason) : ''}. ` : ''}${noDrain(p) ? 'It can’t drain yet, so only water when the top few centimetres are dry.' : 'Stop when it starts to drip out the bottom.'}`
+    <p class="sh-sub">${p.outdoor ? `${sug ? (sa.cover ? `About ${mmText(sa.ahead.mm)} of rain is due ${rainWhen(sa.ahead)}, which should cover it. If it misses: about ${mlText(sug)}. ` : `Suggested ${sa.when === 'today' ? 'today' : 'now'}: about ${mlText(sug)}${sa.reason ? ', because of ' + esc(sa.reason) : ''}. `) : ''}${noDrain(p) ? 'It can’t drain yet, so only water when the top few centimetres are dry.' : 'Stop when it starts to drip out the bottom.'}`
       : `${p.water_amount ? 'Usual: ' + esc(p.water_amount) + '.' : 'Pick roughly how much you gave.'}${noDrain(p) ? ' It can’t drain, so go easy.' : ''}`}</p>
     <form data-form="waterAmt"><input type="hidden" name="pot" value="${p.id}">
       ${wheelHtml('ml', def, 'Millilitres given')}
@@ -1034,14 +1058,26 @@ function smartAmount(pot, info = waterInfo(pot)){
   for (let d = from; d <= to; d = addDays(d, 1)){ const b = balanceDay(lost, isoDay(d), et, rain, ET_BASE[season(d.getMonth() + 1)]); lost = b.lost; evap += b.e; wet += b.wet; days++; }
   const sum = lost, avg = evap / days;
   const factor = Math.min(noDrain(pot) || capped(pot) ? 1 : 1.5, Math.max(0.3, sum / E0));
-  const reason = factor >= 1.2 ? (avg >= ET_BASE.summer * 1.1 ? 'hot, drying weather' : 'a longer gap than usual')
+  let reason = factor >= 1.2 ? (avg >= ET_BASE.summer * 1.1 ? 'hot, drying weather' : 'a longer gap than usual')
     : factor <= 0.8 ? (wet >= 1 && wet >= evap * 0.25 ? 'recent rain' : avg <= ET_BASE.summer * 0.9 ? 'milder weather' : 'a shorter gap than usual') : '';
-  return { litres:base * factor, base, factor, next, when, reason };
+  // rain on the way today: it may do the job, or some of it
+  let f = factor, ahead = null, cover = false;
+  if (when === 'today' && rainCounts(pot) && sum > 0){
+    const ra = rainAhead();
+    if (ra){
+      const gets = ra.exp * RAIN_SHARE, short = Math.max(0, sum - gets);
+      ahead = { ...ra, gets };
+      if (short <= sum * 0.25) cover = true;
+      else { f = Math.max(0.3, factor * short / sum); reason = 'rain on the way'; }
+    }
+  }
+  return { litres:base * f, base, factor:f, next, when, reason, ahead, cover };
 }
 function amountText(pot, info){
   const a = smartAmount(pot, info);
-  if (!a) return pot.water_amount ? esc(pot.water_amount) : '';
-  return `About ${fmtVol(a.litres)} ${a.when}${a.reason ? ' · ' + a.reason : ''}`;
+  if (!a) return pot.water_amount ? ic('droplet') + esc(pot.water_amount) : '';
+  if (a.cover) return `${ic('cloud-rain')}<span>Rain should cover it: about ${mmText(a.ahead.mm)} due ${rainWhen(a.ahead)}. If it misses, about ${fmtVol(a.litres)}</span>`;
+  return `${ic('droplet')}About ${fmtVol(a.litres)} ${a.when}${a.reason ? ' · ' + a.reason : ''}`;
 }
 function taskInfo(t){
   const last = S.logs.find(l => l.task_id === t.id);
@@ -1148,7 +1184,7 @@ function potRow(p, i, withActions){
   const lat = speciesLine(p.id);
   return `<div class="prow">
     <div class="row tap" data-act="openPot" data-id="${p.id}">${thumb(p.cover_photo, 'plant-2', 'ring', p.cover_pos)}
-      <div class="grow"><div class="nm">${esc(p.name)}</div>${lat ? `<div class="lat one">${esc(lat)}</div>` : ''}<div class="s">${waterStatus(p, i)}</div>${withActions && due && p.water_amount ? `<div class="amt">${ic('droplet')}${amountText(p, i)}</div>` : ''}</div>
+      <div class="grow"><div class="nm">${esc(p.name)}</div>${lat ? `<div class="lat one">${esc(lat)}</div>` : ''}<div class="s">${waterStatus(p, i)}</div>${withActions && due && p.water_amount ? `<div class="amt${(() => { const a = smartAmount(p, i); return a && a.cover ? ' rainy' : ''; })()}">${amountText(p, i)}</div>` : ''}</div>
       ${withActions && due ? '' : CHEV}</div>
     ${withActions && due ? `<div class="acts eq">
       <button class="btn primary" data-act="water" data-id="${p.id}">${ic('droplet')}Watered</button>
@@ -1554,7 +1590,8 @@ function potView(id){
     </div>
     ${i.wxShift ? `<div class="wxshift${i.wxShift > 0 ? ' mild' : ''}">${ic(i.wxShift < 0 ? 'sun' : 'cloud')}${i.wxShift < 0 ? 'Warm, drying weather: due ' + plural(-i.wxShift, 'day') + ' sooner than usual' : (i.rained >= 1 ? 'Rain has topped it up' : 'Mild weather') + ': due ' + plural(i.wxShift, 'day') + ' later than usual'}</div>` : ''}
     ${p.water_amount ? (() => { const a = smartAmount(p, i);
-      return a ? `<div class="amt-card">${ic('droplet')}<div><b>How much ${a.when}</b><span>About ${fmtVol(a.litres)}</span><em>${a.reason ? 'Usual summer amount ' + fmtVol(a.base) + ', ' + (a.factor > 1 ? 'more' : 'less') + ' because of ' + a.reason + '. ' : ''}${noDrain(p) ? 'It can’t drain yet, so only water when the top few centimetres are dry.' : 'Water slowly until it starts to drain from the bottom.'}${lastGiven(p) ? ' Last time you gave ' + fmtL(lastGiven(p)) + '.' : ''}</em></div></div>`
+      if (a && a.cover) return `<div class="amt-card rainy">${ic('cloud-rain')}<div><b>How much today</b><span>Probably none: rain is due</span><em>About ${mmText(a.ahead.mm)} is forecast ${rainWhen(a.ahead)} (${a.ahead.prob}% chance), which should cover it. If it misses, give about ${fmtVol(a.litres)}.${noDrain(p) ? ' It can’t drain, so after heavy rain wait until the top few centimetres are dry before watering again.' : ''}</em></div></div>`;
+      return a ? `<div class="amt-card">${ic('droplet')}<div><b>How much ${a.when}</b><span>About ${fmtVol(a.litres)}</span><em>${a.reason === 'rain on the way' ? 'About ' + mmText(a.ahead.mm) + ' of rain is due ' + rainWhen(a.ahead) + ', so it needs less than the usual ' + fmtVol(a.base) + '. Best given after the rain if the top is dry. ' : a.reason ? 'Usual summer amount ' + fmtVol(a.base) + ', ' + (a.factor > 1 ? 'more' : 'less') + ' because of ' + a.reason + '. ' : ''}${noDrain(p) ? 'It can’t drain yet, so only water when the top few centimetres are dry.' : 'Water slowly until it starts to drain from the bottom.'}${lastGiven(p) ? ' Last time you gave ' + fmtL(lastGiven(p)) + '.' : ''}</em></div></div>`
         : `<div class="amt-card">${ic('droplet')}<div><b>How much each time</b><span>${esc(p.water_amount)}</span></div></div>`; })() : ''}
     <div class="acts eq" style="margin-top:14px">
       <button class="btn primary lg" data-act="water" data-id="${p.id}">${ic('droplet')}Watered</button>
@@ -2796,7 +2833,7 @@ function describePot(p, withLogs){
   lines.push(`POT "${p.name}" (pot_id: ${p.id})`);
   lines.push(`  Where: ${areaOf(p)}${spotOf(p) ? ', ' + spotOf(p) : ''} (${p.outdoor ? 'balcony, outdoors; rain reaches it: ' + (p.gets_rain ? 'yes' : 'no') : 'indoors'}); size: ${p.size_note || 'not recorded'}; saucer: ${p.has_saucer === true ? 'yes' : p.has_saucer === false ? 'no' : 'not recorded'}`);
   const sa = smartAmount(p);
-  lines.push(`  How much water each time: ${p.water_amount || 'not set'}${sa && sa.reason ? ` (the app suggests about ${fmtVol(sa.litres)} ${sa.when} because of ${sa.reason})` : ''}`);
+  lines.push(`  How much water each time: ${p.water_amount || 'not set'}${sa && sa.cover ? ` (rain due ${rainWhen(sa.ahead)}, about ${mmText(sa.ahead.mm)}, should cover today's watering; otherwise about ${fmtVol(sa.litres)})` : sa && sa.reason ? ` (the app suggests about ${fmtVol(sa.litres)} ${sa.when} because of ${sa.reason})` : ''}`);
   lines.push(`  Watering schedule: ${every(Number(p.water_summer))} in summer, ${every(Number(p.water_shoulder))} in spring/autumn, ${every(Number(p.water_winter))} in winter; learned adjustment +${Number(p.adjust_days) || 0} days (from "still moist" checks)`);
   if (p.care_note) lines.push(`  Pot note: ${p.care_note}`);
   const feed = supplyFor(p); if (feed) lines.push(`  Feed we use: ${feed.name}`);
