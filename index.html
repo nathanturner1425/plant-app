@@ -289,6 +289,8 @@ form.is-out [data-in],form.is-in [data-out]{display:none}
 .tn-frames{position:relative;aspect-ratio:1/1;border-radius:18px;overflow:hidden;background:var(--leaf);margin-top:10px}
 .tn-f{position:absolute;inset:0;opacity:0;transition:opacity .25s}
 .tn-f.on{opacity:1}
+.tn-f{pointer-events:none}.tn-f.on{pointer-events:auto;cursor:zoom-in}
+.tn-add{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px}
 .tn-f img{width:100%;height:100%;object-fit:cover}
 .tn-ctl{margin-top:12px}
 .tn-l{display:block;text-align:center;font-family:var(--serif);font-weight:700;font-size:22px}
@@ -428,7 +430,7 @@ const CFG = {
 const DEMO = new URLSearchParams(location.search).has('demo');
 // When this copy of the app was made. Changed every time a new index.html is made,
 // and compared with the copy on GitHub to tell whether the phone has the latest version.
-const APP_BUILD = '2026-12-17T07:24:00+10:00';
+const APP_BUILD = '2026-12-18T12:41:00+10:00';
 
 /* ---------- small helpers ---------- */
 const $ = s => document.querySelector(s);
@@ -1578,8 +1580,9 @@ function potView(id){
       <dt>Saucer</dt><dd>${p.has_saucer === true ? 'Yes' : p.has_saucer === false ? 'No' : 'Not set'}</dd>
     </dl><p class="small muted" style="margin-top:10px">Each “Still moist” adds half a day to this pot’s gap, so the schedule learns over time.</p>
     ${Number(p.adjust_days) ? `<button class="btn sm" style="margin-top:10px" data-act="resetAdjust" data-id="${p.id}">${ic('refresh')}Reset learned gap</button>` : ''}</div>`;
-  if (photos.length){
-    h += `<h2>Photos</h2><div class="grid">` + photos.slice(0, 30).map(l => `<button data-act="viewPhoto" data-id="${l.id}" aria-label="Photo from ${esc(fmtDay(l.created_at))}">${img(l.photo_path)}</button>`).join('') + `</div>`;
+  h += photoSlider(photos, p.name, 'pot:' + p.id, p.id, null);
+  if (photos.length > 1){
+    h += `<h2>All photos</h2><div class="grid">` + photos.slice(0, 30).map(l => `<button data-act="viewPhoto" data-id="${l.id}" aria-label="Photo from ${esc(fmtDay(l.created_at))}">${img(l.photo_path)}</button>`).join('') + `</div>`;
   }
   if (history.length){
     h += `<h2>Recent</h2><div class="list">` + history.map(entryItem).join('') + `</div>`;
@@ -1591,7 +1594,8 @@ function plantView(id){
   const x = plantById(id);
   if (!x) return topBar('Back') + `<p class="muted" style="margin-top:16px">This plant was removed.</p>`;
   const pot = potById(x.pot_id);
-  const photos = S.logs.filter(l => l.kind === 'photo' && l.photo_path && l.plant_id === id);
+  const solo = plantsIn(x.pot_id).length === 1;
+  const photos = S.logs.filter(l => l.kind === 'photo' && l.photo_path && (l.plant_id === id || (solo && !l.plant_id && l.pot_id === x.pot_id)));
   const harvests = S.logs.filter(l => l.kind === 'harvest' && l.plant_id === id);
   const care = x.care || {};
   let h = topBar(pot ? pot.name : 'Back', 'editPlant', `data-id="${x.id}"`) + `
@@ -1612,8 +1616,9 @@ function plantView(id){
     h += `<h2>Harvest</h2><div class="stats">${Object.entries(tot).map(([u, n]) => `<div class="stat"><div class="n">${Math.round(n * 10) / 10}</div><div class="small muted">${esc(unitLabel(u, n))} picked</div></div>`).join('')}<div class="stat"><div class="n">${harvests.length}</div><div class="small muted">${harvests.length === 1 ? 'pick' : 'picks'} logged</div></div></div>`;
   }
   h += sugSection(S.suggestions.filter(s => s.plant_id === id), 'Ideas for this plant');
-  if (photos.length){
-    h += `<h2>Photos</h2><div class="grid">` + photos.slice(0, 30).map(l => `<button data-act="viewPhoto" data-id="${l.id}" aria-label="Photo from ${esc(fmtDay(l.created_at))}">${img(l.photo_path)}</button>`).join('') + `</div>`;
+  h += photoSlider(photos, x.common_name, 'plant:' + x.id, x.pot_id, x.id);
+  if (photos.length > 1){
+    h += `<h2>All photos</h2><div class="grid">` + photos.slice(0, 30).map(l => `<button data-act="viewPhoto" data-id="${l.id}" aria-label="Photo from ${esc(fmtDay(l.created_at))}">${img(l.photo_path)}</button>`).join('') + `</div>`;
   }
   return h;
 }
@@ -1960,6 +1965,24 @@ function recapCard(key){
   </div>`;
   return h;
 }
+const TNPOS = {};
+const tnDate = (d, short) => { const x = new Date(d); return (short ? '' : WD[x.getDay()] + ' ') + x.getDate() + ' ' + (short ? MON : MON_LONG)[x.getMonth()] + (x.getFullYear() !== new Date().getFullYear() ? ' ' + x.getFullYear() : ''); };
+// Every photo of a pot or plant, oldest to newest, with a slider once there are two
+function photoSlider(list, name, key, potId, plantId){
+  const ph = list.filter(l => l.photo_path).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+  if (!ph.length) return '';
+  const per = {}, seen = {};
+  ph.forEach(l => { const d = isoDay(l.created_at); per[d] = (per[d] || 0) + 1; });
+  const lab = ph.map(l => { const d = isoDay(l.created_at); seen[d] = (seen[d] || 0) + 1; return tnDate(l.created_at) + (per[d] > 1 ? ' · ' + seen[d] + ' of ' + per[d] : ''); });
+  const last = ph.length - 1, at = TNPOS[key] != null && TNPOS[key] <= last ? TNPOS[key] : last;
+  const span = dayDiff(ph[0].created_at, ph[last].created_at);
+  let h = `<h2>Then and now</h2><div class="card tn" data-key="${esc(key)}">
+    <div class="tn-frames">${ph.map((l, i) => `<div class="tn-f${i === at ? ' on' : ''}" data-k="${esc(lab[i])}" data-act="viewPhoto" data-id="${l.id}" role="button" aria-label="Open photo from ${esc(lab[i])}">${img(l.photo_path, name + ', ' + lab[i])}</div>`).join('')}</div>`;
+  if (last > 0) h += `<div class="tn-ctl"><span class="tn-l">${esc(lab[at])}</span><input class="tn-range" type="range" min="0" max="${last}" step="1" value="${at}" aria-label="Photo"><div class="tn-ends"><span>${esc(tnDate(ph[0].created_at, true))}</span><span>${plural(ph.length, 'photo')}${span > 0 ? ' over ' + plural(span, 'day') : ''}</span><span>${esc(tnDate(ph[last].created_at, true))}</span></div></div>`;
+  h += `<div class="tn-add"><span class="small muted">${last > 0 ? 'Take each one from the same spot so they line up.' : 'Only one photo so far. Take the next from the same spot, then drag the slider to watch it grow.'}</span>
+    <button class="btn sm" data-act="photo" data-pot="${potId}"${plantId ? ` data-plant="${plantId}"` : ''}>${ic('camera')}Add</button></div></div>`;
+  return h;
+}
 function thenNowSection(){
   const withPhotos = pots().map(p => [p, monthlyPhotos(p.id)]).filter(([, ph]) => ph.length);
   const thisKey = monthKey(new Date());
@@ -1972,7 +1995,7 @@ function thenNowSection(){
       <label class="sr" for="tnSel">Pot</label>
       <select id="tnSel" class="tn-sel">${withPhotos.map(([x, xp]) => `<option value="${x.id}"${x.id === p.id ? ' selected' : ''}>${esc(x.name)} · ${plural(xp.length, 'month')}</option>`).join('')}</select>
       <div class="tn-frames">${ph.map(([k, l], i) => `<div class="tn-f${i === ph.length - 1 ? ' on' : ''}" data-k="${esc(keyLabel(k))}">${img(l.photo_path, p.name + ', ' + keyLabel(k))}</div>`).join('')}</div>
-      ${ph.length > 1 ? `<div class="tn-ctl"><span id="tnLabel" class="tn-l">${esc(keyLabel(ph[ph.length - 1][0]))}</span><input id="tnRange" type="range" min="0" max="${ph.length - 1}" step="1" value="${ph.length - 1}" aria-label="Month"><div class="tn-ends"><span>${esc(keyLabel(ph[0][0], true))}</span><span>${esc(keyLabel(ph[ph.length - 1][0], true))}</span></div></div>`
+      ${ph.length > 1 ? `<div class="tn-ctl"><span id="tnLabel" class="tn-l">${esc(keyLabel(ph[ph.length - 1][0]))}</span><input id="tnRange" class="tn-range" type="range" min="0" max="${ph.length - 1}" step="1" value="${ph.length - 1}" aria-label="Month"><div class="tn-ends"><span>${esc(keyLabel(ph[0][0], true))}</span><span>${esc(keyLabel(ph[ph.length - 1][0], true))}</span></div></div>`
         : `<p class="small muted" style="margin-top:10px">Only ${esc(keyLabel(ph[0][0]))} so far. Add a photo from the same spot each month and drag the slider to watch it grow.</p>`}
     </div>`;
   } else h += `<div class="card small muted">Take a photo of each pot once a month, from the same spot. They’ll line up here with a slider so you can watch them grow.</div>`;
@@ -3095,10 +3118,11 @@ document.addEventListener('submit', async e => {
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
 document.addEventListener('input', e => {
-  if (e.target.id !== 'tnRange') return;
-  const fs = document.querySelectorAll('.tn-f'), i = Number(e.target.value);
+  if (!e.target.classList.contains('tn-range')) return;
+  const card = e.target.closest('.tn'), fs = card.querySelectorAll('.tn-f'), i = Number(e.target.value);
   fs.forEach((f, k) => f.classList.toggle('on', k === i));
-  const l = $('#tnLabel'); if (l && fs[i]) l.textContent = fs[i].dataset.k;
+  const l = card.querySelector('.tn-l'); if (l && fs[i]) l.textContent = fs[i].dataset.k;
+  if (card.dataset.key) TNPOS[card.dataset.key] = i;
 });
 document.addEventListener('change', e => {
   if (e.target.id === 'tnSel'){ S.tnPot = e.target.value; render(); return; }
