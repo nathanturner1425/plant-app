@@ -182,6 +182,11 @@ h1.ask{position:relative;margin-top:18px;font-size:42px;line-height:1.02;font-we
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .grid button{aspect-ratio:1;border:0;padding:0;border-radius:12px;overflow:hidden;background:var(--leaf);cursor:pointer}
 .grid img{width:100%;height:100%;object-fit:cover}
+.grid button{position:relative}
+.gbadge{position:absolute;top:6px;right:6px;display:flex;align-items:center;gap:3px;padding:3px 7px;border-radius:999px;background:rgba(20,40,28,.72);color:#fff;font-size:11px;font-weight:700}
+.angle-seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.angle-seg button{padding:10px 8px;border:1px solid var(--line);border-radius:14px;background:var(--card);font:inherit;font-weight:700;color:var(--ink);cursor:pointer}
+.angle-seg button.on{background:var(--green);border-color:var(--green);color:var(--on-green)}
 .adj-wrap{text-align:center;margin-top:12px}
 .adj-box{display:inline-block;position:relative;line-height:0;max-width:100%}
 .adj-box img{max-width:100%;max-height:46vh;border-radius:14px;cursor:crosshair;-webkit-user-select:none;user-select:none}
@@ -430,7 +435,7 @@ const CFG = {
 const DEMO = new URLSearchParams(location.search).has('demo');
 // When this copy of the app was made. Changed every time a new index.html is made,
 // and compared with the copy on GitHub to tell whether the phone has the latest version.
-const APP_BUILD = '2026-12-18T12:41:00+10:00';
+const APP_BUILD = '2026-12-18T12:50:00+10:00';
 
 /* ---------- small helpers ---------- */
 const $ = s => document.querySelector(s);
@@ -1352,8 +1357,10 @@ function ideasSheet(ids){
 }
 
 /* ---------- monthly photos ---------- */
-const photoIn = (potId, key) => S.logs.find(l => l.kind === 'photo' && l.photo_path && l.pot_id === potId && monthKey(l.created_at) === key);
-const photoBefore = (potId, key) => S.logs.find(l => l.kind === 'photo' && l.photo_path && l.pot_id === potId && monthKey(l.created_at) < key);
+const isTop = l => l.status === 'top';
+const frontPhoto = l => l.kind === 'photo' && !!l.photo_path && !isTop(l);
+const photoIn = (potId, key) => S.logs.find(l => frontPhoto(l) && l.pot_id === potId && monthKey(l.created_at) === key);
+const photoBefore = (potId, key) => S.logs.find(l => frontPhoto(l) && l.pot_id === potId && monthKey(l.created_at) < key);
 function photoMonth(){
   const key = monthKey(new Date()), ps = pots();
   const done = new Set(ps.filter(p => photoIn(p.id, key)).map(p => p.id));
@@ -1581,8 +1588,8 @@ function potView(id){
     </dl><p class="small muted" style="margin-top:10px">Each “Still moist” adds half a day to this pot’s gap, so the schedule learns over time.</p>
     ${Number(p.adjust_days) ? `<button class="btn sm" style="margin-top:10px" data-act="resetAdjust" data-id="${p.id}">${ic('refresh')}Reset learned gap</button>` : ''}</div>`;
   h += photoSlider(photos, p.name, 'pot:' + p.id, p.id, null);
-  if (photos.length > 1){
-    h += `<h2>All photos</h2><div class="grid">` + photos.slice(0, 30).map(l => `<button data-act="viewPhoto" data-id="${l.id}" aria-label="Photo from ${esc(fmtDay(l.created_at))}">${img(l.photo_path)}</button>`).join('') + `</div>`;
+  if (photos.length > 1 || photos.some(isTop)){
+    h += `<h2>All photos</h2><div class="grid">` + photos.slice(0, 30).map(l => `<button data-act="viewPhoto" data-id="${l.id}" aria-label="Photo from ${esc(fmtDay(l.created_at))}${isTop(l) ? ', left out of Then and now' : ''}">${img(l.photo_path)}${isTop(l) ? `<span class="gbadge">${ic('eye-off')}Top</span>` : ''}</button>`).join('') + `</div>`;
   }
   if (history.length){
     h += `<h2>Recent</h2><div class="list">` + history.map(entryItem).join('') + `</div>`;
@@ -1617,8 +1624,8 @@ function plantView(id){
   }
   h += sugSection(S.suggestions.filter(s => s.plant_id === id), 'Ideas for this plant');
   h += photoSlider(photos, x.common_name, 'plant:' + x.id, x.pot_id, x.id);
-  if (photos.length > 1){
-    h += `<h2>All photos</h2><div class="grid">` + photos.slice(0, 30).map(l => `<button data-act="viewPhoto" data-id="${l.id}" aria-label="Photo from ${esc(fmtDay(l.created_at))}">${img(l.photo_path)}</button>`).join('') + `</div>`;
+  if (photos.length > 1 || photos.some(isTop)){
+    h += `<h2>All photos</h2><div class="grid">` + photos.slice(0, 30).map(l => `<button data-act="viewPhoto" data-id="${l.id}" aria-label="Photo from ${esc(fmtDay(l.created_at))}${isTop(l) ? ', left out of Then and now' : ''}">${img(l.photo_path)}${isTop(l) ? `<span class="gbadge">${ic('eye-off')}Top</span>` : ''}</button>`).join('') + `</div>`;
   }
   return h;
 }
@@ -1941,7 +1948,7 @@ const keyLabel = (k, short) => { const [y, mo] = k.split('-').map(Number); retur
 function shiftKey(k, n){ const [y, mo] = k.split('-').map(Number); return monthKey(new Date(y, mo - 1 + n, 1)); }
 function monthlyPhotos(potId){
   const byMonth = new Map();
-  S.logs.forEach(l => { if (l.kind === 'photo' && l.photo_path && l.pot_id === potId){ const k = monthKey(l.created_at); if (!byMonth.has(k)) byMonth.set(k, l); } });
+  S.logs.forEach(l => { if (frontPhoto(l) && l.pot_id === potId){ const k = monthKey(l.created_at); if (!byMonth.has(k)) byMonth.set(k, l); } });
   return [...byMonth.entries()].sort((a, b) => a[0].localeCompare(b[0]));
 }
 function recapCard(key){
@@ -1969,8 +1976,11 @@ const TNPOS = {};
 const tnDate = (d, short) => { const x = new Date(d); return (short ? '' : WD[x.getDay()] + ' ') + x.getDate() + ' ' + (short ? MON : MON_LONG)[x.getMonth()] + (x.getFullYear() !== new Date().getFullYear() ? ' ' + x.getFullYear() : ''); };
 // Every photo of a pot or plant, oldest to newest, with a slider once there are two
 function photoSlider(list, name, key, potId, plantId){
-  const ph = list.filter(l => l.photo_path).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
-  if (!ph.length) return '';
+  const all = list.filter(l => l.photo_path), hidden = all.filter(isTop).length;
+  const ph = all.filter(l => !isTop(l)).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+  const addBtn = `<button class="btn sm" data-act="photo" data-pot="${potId}"${plantId ? ` data-plant="${plantId}"` : ''}>${ic('camera')}Add</button>`;
+  if (!all.length) return '';
+  if (!ph.length) return `<h2>Then and now</h2><div class="card tn"><div class="tn-add" style="margin-top:0"><span class="small muted">No front-on photos yet: ${hidden === 1 ? 'the one photo is' : 'all ' + hidden + ' are'} top down or close up. Take one from the front, then the next from the same spot.</span>${addBtn}</div></div>`;
   const per = {}, seen = {};
   ph.forEach(l => { const d = isoDay(l.created_at); per[d] = (per[d] || 0) + 1; });
   const lab = ph.map(l => { const d = isoDay(l.created_at); seen[d] = (seen[d] || 0) + 1; return tnDate(l.created_at) + (per[d] > 1 ? ' · ' + seen[d] + ' of ' + per[d] : ''); });
@@ -1979,14 +1989,14 @@ function photoSlider(list, name, key, potId, plantId){
   let h = `<h2>Then and now</h2><div class="card tn" data-key="${esc(key)}">
     <div class="tn-frames">${ph.map((l, i) => `<div class="tn-f${i === at ? ' on' : ''}" data-k="${esc(lab[i])}" data-act="viewPhoto" data-id="${l.id}" role="button" aria-label="Open photo from ${esc(lab[i])}">${img(l.photo_path, name + ', ' + lab[i])}</div>`).join('')}</div>`;
   if (last > 0) h += `<div class="tn-ctl"><span class="tn-l">${esc(lab[at])}</span><input class="tn-range" type="range" min="0" max="${last}" step="1" value="${at}" aria-label="Photo"><div class="tn-ends"><span>${esc(tnDate(ph[0].created_at, true))}</span><span>${plural(ph.length, 'photo')}${span > 0 ? ' over ' + plural(span, 'day') : ''}</span><span>${esc(tnDate(ph[last].created_at, true))}</span></div></div>`;
-  h += `<div class="tn-add"><span class="small muted">${last > 0 ? 'Take each one from the same spot so they line up.' : 'Only one photo so far. Take the next from the same spot, then drag the slider to watch it grow.'}</span>
-    <button class="btn sm" data-act="photo" data-pot="${potId}"${plantId ? ` data-plant="${plantId}"` : ''}>${ic('camera')}Add</button></div></div>`;
+  h += `<div class="tn-add"><button class="btn ghost sm" data-act="tnHide">${ic('eye-off')}Not front on? Hide it</button>${addBtn}</div>
+    <p class="small muted" style="margin-top:8px">${last > 0 ? 'Only front-on photos go here. Take each one from the same spot so they line up.' : 'Only one front-on photo so far. Take the next from the same spot, then drag the slider to watch it grow.'}${hidden ? ` ${hidden === 1 ? 'One top-down or close-up photo is' : cap(word(hidden)) + ' top-down or close-up photos are'} left out; ${hidden === 1 ? 'it’s' : 'they’re'} in All photos.` : ''}</p></div>`;
   return h;
 }
 function thenNowSection(){
   const withPhotos = pots().map(p => [p, monthlyPhotos(p.id)]).filter(([, ph]) => ph.length);
   const thisKey = monthKey(new Date());
-  const missing = pots().filter(p => !S.logs.some(l => l.kind === 'photo' && l.pot_id === p.id && monthKey(l.created_at) === thisKey));
+  const missing = pots().filter(p => !S.logs.some(l => frontPhoto(l) && l.pot_id === p.id && monthKey(l.created_at) === thisKey));
   let h = `<h2>Then and now</h2>`;
   if (withPhotos.length){
     const sel = withPhotos.find(([p]) => p.id === S.tnPot) || withPhotos[0];
@@ -2178,10 +2188,18 @@ async function compress(file){
 }
 
 let photoTarget = null;
-function offerCheck(potId, plantId){
+function offerCheck(potId, plantId, logId){
   const p = potById(potId); if (!p) return;
-  openSheet(`<h3>Photo saved</h3><p class="muted">Want Claude to check ${esc(plantId && plantById(plantId) ? plantLabel(plantById(plantId)) : p.name)} from it? It looks for signs of over- or under-watering, feeding problems and pests. The app asks a few quick questions first.</p>
+  openSheet(`<h3>Photo saved</h3>
+    ${logId ? `<div class="angle-seg" role="group" aria-label="Which angle?"><button class="on" data-act="photoAngle" data-id="${logId}" data-v="front">Front on</button><button data-act="photoAngle" data-id="${logId}" data-v="top">Top down or close-up</button></div>
+    <p class="small muted" style="margin-top:6px">Only front-on photos go in Then and now.</p>` : ''}
+    <p class="muted" style="margin-top:12px">Want Claude to check ${esc(plantId && plantById(plantId) ? plantLabel(plantById(plantId)) : p.name)} from it? It looks for signs of over- or under-watering, feeding problems and pests. The app asks a few quick questions first.</p>
     <div class="sheet-acts"><button class="btn" data-act="closeSheet">Not now</button><button class="btn primary" data-act="health" data-pot="${p.id}"${plantId ? ` data-plant="${plantId}"` : ''}>${ic('stethoscope')}Check it</button></div>`);
+}
+async function setAngle(id, v){
+  const l = S.logs.find(x => x.id === id); if (!l) return;
+  const status = v === 'top' ? 'top' : null;
+  Object.assign(l, await store.update('logs', l.id, { status })); render();
 }
 function pickPhoto(potId, plantId){ photoTarget = { potId, plantId }; const f = $('#file'); f.value = ''; f.click(); }
 $('#file').addEventListener('change', async e => {
@@ -2199,7 +2217,7 @@ $('#file').addEventListener('change', async e => {
     if (potId && !plantId){ const only = plantsIn(potId); if (only.length === 1 && !only[0].cover_photo) Object.assign(only[0], await store.update('plants', only[0].id, { cover_photo:path, cover_pos:null })); }
     render(); toast('Photo added');
     const ps = document.querySelector('#sheet [data-photo-status]'); if (ps) ps.textContent = 'Photo added. Take another?';
-    else if (potId && !LIVE && $('#sheet-wrap').hidden) offerCheck(potId, plantId);
+    else if (potId && !LIVE && $('#sheet-wrap').hidden) offerCheck(potId, plantId, row.id);
   } catch (err) { console.error(err); toast(errMsg(err)); }
 });
 
@@ -2320,9 +2338,20 @@ const A = {
       <div class="acts" style="margin-top:14px">
         ${pot ? `<button class="btn sm" data-act="setCover" data-id="${l.id}" data-t="pot">Use as pot photo</button>` : ''}
         ${pl ? `<button class="btn sm" data-act="setCover" data-id="${l.id}" data-t="plant">Use as plant photo</button>` : ''}
+        ${l.kind === 'photo' ? `<button class="btn sm" data-act="photoAngle" data-id="${l.id}" data-v="${isTop(l) ? 'front' : 'top'}">${ic(isTop(l) ? 'eye' : 'eye-off')}${isTop(l) ? 'Show in Then and now' : 'Hide from Then and now'}</button>` : ''}
         <button class="btn sm" data-act="ask" data-pot="${l.pot_id || ''}" data-plant="${l.plant_id || ''}">${ic('message-chatbot')}Ask Claude</button>
         <button class="btn sm danger" data-act="delPhoto" data-id="${l.id}">${ic('trash')}Delete</button>
       </div>`);
+  },
+  async photoAngle(el){
+    const seg = el.closest('.angle-seg');
+    await setAngle(el.dataset.id, el.dataset.v);
+    if (seg){ seg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === el)); return; }
+    closeSheet(); toast(el.dataset.v === 'top' ? 'Left out of Then and now' : 'Back in Then and now');
+  },
+  async tnHide(el){
+    const card = el.closest('.tn'), f = card && card.querySelector('.tn-f.on'); if (!f) return;
+    await setAngle(f.dataset.id, 'top'); toast('Left out of Then and now. Tap it in All photos to bring it back.', 3600);
   },
   async setCover(el){
     const l = S.logs.find(x => x.id === el.dataset.id);
